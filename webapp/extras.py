@@ -8,8 +8,10 @@ password is re-verified first (the shared `AuthenticationService`, its failure c
 transaction, only active bank / wallet accounts that the service itself listed are accepted (never the main safe), and the client request key makes a retry idempotent."""
 from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
+import copy
 import logging
 import re
+import threading
 from pathlib import Path
 import time
 import shutil
@@ -59,8 +61,43 @@ def _whole_pounds(text):
 
 
 class Extras:
+    # The three home endpoints (`today`, `tiles`, `attention`) are fired at the same moment and ran the same reports again and again (customers twice, the treasury four times, the accounts twice,
+    # about 400 statements on a small database), and `attention` repeats every minute. Every report they use is now computed ONCE per user and kept for a short time: figures that are looked at
+    # as "now" (today's sales, the treasury of today, the balances) 30 s, the heavy aggregates 120 s; the ↻ button on the page (`?fresh=1`) drops all of it. Never shared between users.
+    SHORT_TTL = 30
+    LONG_TTL = 120
+
     def __init__(self, api):
         self._api = api
+        self._home_cache, self._home_locks, self._home_guard = {}, {}, threading.Lock()
+
+    def _home(self, token, name, compute, ttl):
+        """compute() once per (user, name) inside `ttl` seconds; concurrent callers wait for the first one. An error is never kept."""
+        key = (token, name)
+        with self._home_guard:
+            lock = self._home_locks.setdefault(key, threading.Lock())
+        with lock:
+            hit = self._home_cache.get(key)
+            if hit and time.monotonic() - hit[0] < ttl:
+                return copy.deepcopy(hit[1])
+            value = compute()
+            now = time.monotonic()
+            with self._home_guard:
+                self._home_cache[key] = (now, value)
+                for old in [k for k, v in self._home_cache.items() if now - v[0] > self.LONG_TTL * 10]:         # a closed session's leftovers
+                    self._home_cache.pop(old, None)
+                    self._home_locks.pop(old, None)
+            return copy.deepcopy(value)
+
+    def _home_report(self, token, key, params, ttl):
+        return self._home(token, ("report", key, tuple(sorted(params.items()))), lambda: self._api.report(token, key, params), ttl)
+
+    def forget(self, token):
+        """The ↻ button: the next home read of this user is computed again."""
+        with self._home_guard:
+            for key in [k for k in self._home_cache if k[0] == token]:
+                self._home_cache.pop(key, None)
+        self._kpi_cache.pop(token, None)
 
     # ------------------------------------------------------------------ today's figures (each part is left out when the user may not see it)
     def today(self, token):
@@ -69,7 +106,7 @@ class Extras:
         today = self._api._today().isoformat()
         cards, prices = [], []
         try:
-            sales = self._api.report(token, "sales", {"from": today, "to": today})
+            sales = self._home_report(token, "sales", {"from": today, "to": today}, self.SHORT_TTL)
             by_label = {t["label"]: t for t in sales["totals"]}
             for label in SALES_CARDS:
                 if label in by_label:
@@ -77,7 +114,7 @@ class Extras:
         except ApiError:
             pass
         try:
-            flow = self._api.report(token, "cashflow", {"from": today, "to": today})
+            flow = self._home_report(token, "cashflow", {"from": today, "to": today}, self.SHORT_TTL)
             by_flow = {t["label"]: t for t in flow["totals"]}
             for label, tone in ((report_labels.RECORDED_EXPENSE, "payable"), (report_labels.RECORDED_INCOME, "receivable")):
                 if label in by_flow:
@@ -87,7 +124,7 @@ class Extras:
         except Exception:
             logger.exception("today: cashflow cards failed")
         try:
-            accounts = FinancialAccountService(session).accounts(_expected_actor=actor)["accounts"]
+            accounts = self._home(token, ("accounts",), lambda: FinancialAccountService(session).accounts(_expected_actor=actor), self.SHORT_TTL)["accounts"]
             for ledger, label in (("CASH", "رصيد الخزنة"), ("BANK", "رصيد البنوك والمحافظ")):
                 rows = [a for a in accounts if a["ledger"] == ledger and a["is_active"]]
                 if rows:
@@ -136,13 +173,11 @@ class Extras:
         entry = self._api._entry(token)
         session, actor = entry.session, entry.session.current_actor()
         today = self._api._today()
-        week = {"from": (today - timedelta(days=6)).isoformat(), "to": today.isoformat()}
-        month = {"from": today.replace(day=1).isoformat(), "to": today.isoformat()}
         out = {}
 
         def run(key, params):
             try:
-                return self._api.report(token, key, params)
+                return self._home_report(token, key, params, self.SHORT_TTL if key == "treasury" else self.LONG_TTL)
             except ApiError:
                 return None
             except Exception:
@@ -170,41 +205,16 @@ class Extras:
                 if value:
                     slot[name] = (slot[name] + value) if name == "lines" else value
 
-        def spark(report, bar_key):
-            bar = next((b for b in (report or {}).get("bars", []) if b["key"] == bar_key), None)
-            if not bar:
-                return []
-            by_day = {r["label"]: float(r["ratio"]) for r in bar["rows"]}
-            days = [(today - timedelta(days=6 - i)).isoformat() for i in range(7)]
-            values = [by_day.get(d, 0.0) for d in days]
-            return values if any(values) else []
-
         # customers
         report = run("customers", {})
         rows = pick(report, report_labels.CUSTOMERS_OWE_US, report_labels.CUSTOMERS_WE_OWE)
         put("customers", lines=[x for x in (line(r) for r in rows) if x])
-        # daily sales: only the week's line (owner 2026-11-18: today's sales, scrap purchases and collection are the home page's figures box, never repeated on the card)
-        put("daily", spark=spark(run("sales", week), "sales_time"))
-        # treasury and transfers
-        try:
-            accounts = [a for a in FinancialAccountService(session).accounts(_expected_actor=actor)["accounts"] if a["is_active"]]
-        except Exception:
-            accounts = []
-        # the cash and bank balances are in the figures box of the home page: the treasury card shows what moved today instead
+        # treasury: what moved today (the balances, the bank accounts and the 7-day line are not repeated on the cards: the figures box of the home page has the balances)
         try:
             flow = self.cashflow(token)
             put("treasury", lines=[{"label": "الداخل للخزنة اليوم", "value": flow["totalIn"], "tone": "receivable"}, {"label": "الخارج من الخزنة اليوم", "value": flow["totalOut"], "tone": "payable"}])
         except ApiError:
             pass
-        banks = [a for a in accounts if a["ledger"] == "BANK"][:4]
-        put("transfers", lines=[{"label": a["name"], "value": _cell("money", Decimal(a["balance"])), "tone": ""} for a in banks])
-        if accounts:
-            put("treasury", spark=spark(run("treasury", week), "treasury_in_time"))
-        # inventory: the karat cards of the stock report and the shortage count
-        report = run("stock", {})
-        pieces = [t for t in (report or {}).get("totals", []) if str(t["label"]).startswith("عيار")][:3]
-        put("inventory", lines=[{"label": t["label"], "value": str(t["value"]) + " • " + str(t.get("note") or ""), "tone": ""} for t in pieces])
-        # (the stock shortage count is in «الأهم دلوقتي», not repeated here)
         fx = self.currency(token)
         if fx["enabled"] and fx["rows"]:
             put("markets", lines=[{"label": r["name"], "value": r["price"] + " ج", "tone": ""} for r in fx["rows"][:3]])
@@ -212,12 +222,6 @@ class Extras:
         # suppliers
         report = run("suppliers", {})
         put("suppliers", lines=[x for x in (line(t) for t in (report or {}).get("totals", [])[:4]) if x])
-        # gold profit of the month (owner)
-        report = run("profit", month)
-        put("goldprofit", lines=[x for x in (line(t) for t in (report or {}).get("totals", [])[:1]) if x])
-        # staff / making
-        report = run("makingprofit", month)
-        put("staff", lines=[x for x in (line(t) for t in (report or {}).get("totals", [])[:2]) if x])
         return {"tiles": out}
 
     # ------------------------------------------------------------------ money in / out of the bank and wallet accounts over TODAY (owner request 2026-11-04), read only
@@ -234,7 +238,7 @@ class Extras:
         entry = self._api._entry(token)
         today = self._api._today().isoformat()
         try:
-            built = entry.service.run("treasury", {"from": today, "to": today}, _expected_actor=entry.session.current_actor())
+            built = self._home(token, ("treasury-raw", today), lambda: entry.service.run("treasury", {"from": today, "to": today}, _expected_actor=entry.session.current_actor()), self.SHORT_TTL)
         except PermissionError as exc:
             raise ApiError(403, str(exc) or "ليس لديك صلاحية عرض الحركة.") from None
         except Exception:
@@ -431,7 +435,7 @@ class Extras:
         for key, label, module, tone, wanted in (("alerts", "تحت الحد الأدنى للمخزون", "inventory", "payable", report_labels.BELOW_MIN),
                                                  ("customers", "ديون العملاء", "customers", "receivable", report_labels.CUSTOMERS_OWE_US)):
             try:
-                built = self._api.report(token, key, {})
+                built = self._home_report(token, key, {}, self.LONG_TTL)
                 total = next((t for t in built["totals"] if t["label"].startswith(wanted)), None)
                 if total and str(total["value"]).strip() not in ("", "0", "0.00", "٠"):
                     items.append({"label": label, "value": str(total["value"]), "module": module, "tone": tone})

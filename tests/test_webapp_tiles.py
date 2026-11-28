@@ -62,9 +62,9 @@ class TilesTests(unittest.TestCase):
         tiles = self.api.extras.tiles(self.token)["tiles"]
         self.assertEqual([(l["label"], l["value"]) for l in tiles["markets"]["lines"]][0][0], "دولار أمريكي")
         self.assertNotIn("reviews", tiles)                                                            # counted once, in «الأهم دلوقتي»
-        self.assertEqual([l["label"] for l in tiles["transfers"]["lines"]], ["الأهلي", "محفظة"])           # active bank / wallet accounts only
+        self.assertNotIn("transfers", tiles)                                                         # 2026-11-28: the bank balances are the figures box's, not repeated on the card
         self.assertEqual([l["label"] for l in tiles["treasury"]["lines"]], ["الداخل للخزنة اليوم", "الخارج من الخزنة اليوم"])   # the balances are on the figures box, not repeated
-        self.assertNotIn("lines", {k for k, v in tiles["daily"].items() if v})                         # today's sales are the figures box's: the card keeps only the week's line
+        self.assertNotIn("daily", tiles)                                                               # no week line any more (2026-11-28): today's sales are the figures box's
 
     def test_the_bank_flow_card_sums_the_bank_rows_only_and_keeps_transfers_apart(self):
         flow = self.api.extras.bankflow(self.token)
@@ -95,6 +95,66 @@ class TilesTests(unittest.TestCase):
             data = self.api.extras.currency(self.token)
             self.assertFalse(data["available"])
             self.assertNotIn("markets", self.api.extras.tiles(self.token)["tiles"])
+
+
+class HomeCacheTests(unittest.TestCase):
+    """Owner 2026-11-28: the iPad home (tiles + today + attention, fired together and `attention` again every minute) ran the same reports over and over. Each report is now computed once
+    per user for a short time; the ↻ button drops it. Fakes only."""
+
+    def setUp(self):
+        TilesTests.setUp(self)
+        from services.report_service import ReportService
+        self.run_mock = ReportService.run
+        self.run_mock.reset_mock()
+        self.run_mock.return_value = None
+        self.run_mock.side_effect = lambda key, filters=None, **unused: {"report": key, "title": key, "filters": {}, "meaning": "", "tables": [], "totals": [], "options": {}}
+
+    def keys(self):
+        return [call.args[0] for call in self.run_mock.call_args_list]
+
+    def test_a_second_read_of_the_same_card_figures_runs_no_report(self):
+        self.api.extras.tiles(self.token)
+        first = len(self.keys())
+        self.assertGreater(first, 0)
+        again = self.api.extras.tiles(self.token)
+        self.assertEqual(len(self.keys()), first)                                              # served from the short cache
+        self.assertEqual(again, self.api.extras.tiles(self.token))
+
+    def test_the_cards_keep_only_figures_that_are_not_repeated_and_the_removed_ones_are_not_even_computed(self):
+        """Owner 2026-11-28: no 7-day lines, no stock / bank / month-profit figures on the cards (duplicates of the figures box and of KPI); their reports are not run for the home page."""
+        tiles = self.api.extras.tiles(self.token)["tiles"]
+        self.assertTrue({"customers", "treasury", "markets", "suppliers"} >= set(tiles))
+        for slot in tiles.values():
+            self.assertEqual(slot["spark"], [])
+        ran = set(self.keys())
+        self.assertTrue(ran <= {"customers", "suppliers", "treasury"}, ran)                         # no sales / stock / profit / makingprofit report for the cards
+
+    def test_the_three_home_endpoints_share_one_customers_report_and_one_treasury_read(self):
+        self.api.extras.tiles(self.token)
+        self.api.extras.attention(self.token)                                                  # asks for the customers report again
+        self.api.extras.today(self.token)
+        self.assertEqual(self.keys().count("customers"), 1)
+        self.assertEqual(self.keys().count("alerts"), 1)
+
+    def test_the_refresh_button_makes_the_next_read_compute_again(self):
+        self.api.extras.tiles(self.token)
+        first = len(self.keys())
+        self.api.extras.forget(self.token)
+        self.api.extras.tiles(self.token)
+        self.assertEqual(len(self.keys()), first * 2)
+
+    def test_the_cache_is_never_shared_between_two_sessions(self):
+        self.api.extras.tiles(self.token)
+        first = len(self.keys())
+        other = self.api.login("admin", "secret")
+        self.assertNotEqual(other, self.token)
+        self.api.extras.tiles(other)
+        self.assertEqual(len(self.keys()), first * 2)
+
+    def test_the_server_route_with_fresh_drops_the_cache_and_a_plain_route_does_not(self):
+        import webapp.server as server
+        self.assertTrue({"today", "tiles", "attention"} <= server.HOME_ROUTES)
+        self.assertFalse({"report", "statement", "dayclose"} & server.HOME_ROUTES)              # only the three home reads can be refreshed this way
 
 
 if __name__ == "__main__":

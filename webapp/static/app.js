@@ -154,9 +154,9 @@ function renderSpark(values) {
   return svg;
 }
 
-async function loadTiles() {
+async function loadTiles(fresh) {
   try {
-    state.tiles = (await call("/api/tiles")).tiles;
+    state.tiles = (await call("/api/tiles" + (fresh ? "?fresh=1" : ""))).tiles;
   } catch (e) {
     if (e.status === 401) { showLogin("انتهت الجلسة، سجّل الدخول من جديد."); return; }
     state.tiles = null;
@@ -805,9 +805,9 @@ function renderAttention() {
   return box;
 }
 
-async function loadToday() {
+async function loadToday(fresh) {
   try {
-    state.today = await call("/api/today");
+    state.today = await call("/api/today" + (fresh ? "?fresh=1" : ""));
     state.todayAt = new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
   } catch (e) {
     if (e.status === 401) { showLogin("انتهت الجلسة، سجّل الدخول من جديد."); return; }
@@ -820,7 +820,7 @@ function renderToday() {
   const t = state.today;
   if (!t || (!t.cards.length && !t.prices.length)) return null;
   const box = el("div", { class: "todaybox" });
-  box.append(el("div", { class: "refreshrow" }, el("button", { class: "btn small", text: "↻ تحديث", onclick: () => { loadToday(); loadTiles(); } }), el("span", { class: "stamp", text: "آخر تحديث " + (state.todayAt || "") })));
+  box.append(el("div", { class: "refreshrow" }, el("button", { class: "btn small", text: "↻ تحديث", onclick: () => { loadToday(true); loadTiles(true); } }), el("span", { class: "stamp", text: "آخر تحديث " + (state.todayAt || "") })));
   if (t.prices.length) {
     box.append(el("div", { class: "prices" }, el("span", { class: "name", text: "سعر الذهب اليوم" }),
       t.prices.map((p) => el("span", { class: "price" }, el("b", { text: "عيار " + p.karat }), el("span", { class: "buy", text: " شراء " + p.buy }), el("span", { class: "sell", text: "  بيع " + p.sell })))));

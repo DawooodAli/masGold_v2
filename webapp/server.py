@@ -23,6 +23,7 @@ FILES = {"/": ("index.html", "text/html; charset=utf-8"), "/app.js": ("app.js", 
 COOKIE = "mgsid"
 # read-only extras: path -> method of `webapp.extras.Extras` (reviews and transfers_overview take no parameters)
 NO_PARAMS = frozenset({"today", "reviews", "transfers_overview", "attention", "tiles", "bankflow", "cashflow", "currency", "news", "dayclose", "readings", "stocktake_status"})
+HOME_ROUTES = frozenset({"today", "tiles", "attention"})
 ROUTES = {"/api/today": "today", "/api/statement": "statement", "/api/piece": "piece", "/api/reviews": "reviews", "/api/transfers": "transfers_overview", "/api/attention": "attention", "/api/tiles": "tiles", "/api/bankflow": "bankflow", "/api/cashflow": "cashflow", "/api/currency": "currency", "/api/news": "news", "/api/dayclose": "dayclose", "/api/readings": "readings", "/api/activity": "activity", "/api/verify": "verify", "/api/stocktake_status": "stocktake_status"}
 MAX_BODY = 4096
 CSP = ("default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; "
@@ -96,6 +97,8 @@ def make_handler(api):
                 elif url.path in ROUTES:
                     params = {k: v[0] for k, v in parse_qs(url.query, keep_blank_values=True).items()}
                     method = getattr(api.extras, ROUTES[url.path])
+                    if params.get("fresh") == "1" and ROUTES[url.path] in HOME_ROUTES:                     # the ↻ button of the home page: compute again, not from the short cache
+                        api.extras.forget(self._token())
                     self._json(200, method(self._token()) if ROUTES[url.path] in NO_PARAMS else method(self._token(), params))
                 elif url.path == "/api/export":
                     params = {k: v[0] for k, v in parse_qs(url.query, keep_blank_values=True).items()}
