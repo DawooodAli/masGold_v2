@@ -239,6 +239,7 @@ class ReportRepository(InvoiceAmountReads, PriceSeriesReads, BaseRepository):
             SELECT iv.id AS invoice_id, il.id AS line_id, iv.invoice_date AS doc_date, k.karat_value, il.weight_grams, il.making_total, ii.id AS item_id, il.line_type,
                    CASE WHEN il.line_type = 'SELL_OLD_GOLD' THEN w.id ELSE ii.category_id END AS category_id,
                    CASE WHEN il.line_type = 'SELL_OLD_GOLD' THEN COALESCE(w.code, 'W') ELSE c.code END AS category_code,
+                   il.item_name_snapshot AS line_name, z.id AS z_category_id, z.code AS z_code,
                    CASE WHEN ii.acquisition_source = 'OLD_GOLD_MANUFACTURE' THEN 0 WHEN ii.acquisition_source = 'SUPPLIER_PURCHASE' THEN ii.acquisition_making_per_gram END AS real_cost,
                    ii.acquisition_making_per_gram AS piece_cost, rc.id AS reversal_id
             FROM invoice_lines il
@@ -247,6 +248,7 @@ class ReportRepository(InvoiceAmountReads, PriceSeriesReads, BaseRepository):
             JOIN karats k ON k.id = il.karat_id
             LEFT JOIN item_categories c ON c.id = ii.category_id
             LEFT JOIN item_categories w ON w.code = 'W'
+            LEFT JOIN item_categories z ON z.code = 'Z'
             LEFT JOIN transaction_corrections rc ON rc.source_type = 'INVOICE' AND rc.source_id = iv.id AND rc.correction_type = 'FULL_REVERSAL'
             WHERE ((il.line_type = 'SELL_INVENTORY' AND ii.id IS NOT NULL) OR il.line_type = 'SELL_OLD_GOLD')
               AND iv.invoice_status = 'FINALIZED' AND iv.invoice_date >= %s AND iv.invoice_date < %s

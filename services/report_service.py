@@ -1531,6 +1531,12 @@ class ReportService:
             if r["reversal_id"]:
                 reversed_invoices.add(int(r["invoice_id"]))
                 continue
+            r = dict(r)
+            bullion = False
+            if r.get("line_type") == "SELL_OLD_GOLD" and r.get("z_category_id") and kpi_rules.is_bullion({"item_type": r.get("line_name")}):
+                # owner 2026-11-28: a bar / pound sold from the scrap by weight (its line is named سبيكة / جنيه, as the KPI report recognises it) is NOT ordinary scrap: it carries the letter Z and the
+                # letter Z's CURRENT cost (the cashback it was bought with), not letter W at zero cost
+                r["category_id"], r["category_code"], bullion = r["z_category_id"], r.get("z_code") or "Z", True
             key = str(r["category_id"] or 0)
             if (wanted and key != wanted) or (karat and str(r["karat_value"]) != karat):
                 continue
@@ -1544,7 +1550,7 @@ class ReportService:
                 continue
             sold = _dec(r["making_total"])
             if r.get("line_type") == "SELL_OLD_GOLD":
-                per_gram, estimated = ZERO2, False                                                          # owner 2026-11-11: scrap sold by weight costs no making; its whole making is profit
+                per_gram, estimated = (current.get(int(r["category_id"]), ZERO2) if bullion else ZERO2), False      # owner 2026-11-11: scrap sold by weight costs no making; 2026-11-28: a bar / pound carries Z's cost
             elif r.get("real_cost") is not None:
                 per_gram, estimated = _dec(r["real_cost"]), False                                          # owner 2026-11-11: a piece bought from a supplier keeps its REAL purchase making
             elif r["category_id"] and int(r["category_id"]) in current:
@@ -1578,7 +1584,7 @@ class ReportService:
             tables.append(table("making", "ربح المصنعية", columns, []))
         meaning = ["الفرق = مصنعية البيع − تكلفة المصنعية. القطعة اللي اتشرت من مورد تُحسب بمصنعية شرائها الفعلية، والقطعة المصنوعة من الكسر تكلفتها صفر؛ غيرها = جراماتها × تكلفة جرام حرفها الحالية. لما تغيّر تكلفة حرف، التغيير يسري على كل القطع القديمة والجديدة لأن القطعة البديلة هتكلّف بالسعر الجديد؛ فأرقام الفترات السابقة تتغير معه.",
                    "الحرف اللي ملوش تكلفة مضبوطة تُحسب قطعه بتكلفتها المحفوظة، وقطعة بلا تكلفة أصلًا تُقدَّر بالرقم الافتراضي ويظهر فرقها منفصلًا في «منه تقديري». بيع مصنعيته مجهولة (قديم) يُعدّ في «قطع بدون حساب» ولا يدخل الفرق.",
-                   "نشاط بيع فقط: المرتجعات لا تُخصم. بيع الكسر بالوزن (F7) في صف «W» بتكلفة صفر: ربحه = جراماته × متوسط مصنعية الجرام اللي اتباع بيها (يعني مصنعية البيع كلها). البيع اليدوي بدون هوية (F5) ليس في هذا التقرير.",
+                   "نشاط بيع فقط: المرتجعات لا تُخصم. بيع الكسر بالوزن (F7) في صف «W» بتكلفة صفر: ربحه = جراماته × متوسط مصنعية الجرام اللي اتباع بيها (يعني مصنعية البيع كلها). السبيكة والجنيه المباعان من الكسر (السطر اسمه سبيكة أو جنيه) في صف «Z» بتكلفة الحرف Z (الكاش باك)، مش في W. البيع اليدوي بدون هوية (F5) ليس في هذا التقرير.",
                    "الفاتورة التي صُحّح مبلغها تُحسب بآخر مبلغ مصحَّح: الفرق يتوزّع على مصنعية سطور بيعها بالوزن."]
         if costs is None:
             meaning.append("جدول تكلفة الحروف غير موجود في مستوى قاعدة البيانات الحالي: طبّق التحديثات.")

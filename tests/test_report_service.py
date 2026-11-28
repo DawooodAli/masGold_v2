@@ -1480,6 +1480,37 @@ class MakingProfitTests(Case):
             w = self.rows(self.service.run("makingprofit", self.PERIOD), 21)["W"]
         self.assertEqual((w["sold"], w["cost"], w["margin"], w["estimated"]), (D("500.00"), D("0.00"), D("500.00"), D("0.00")))
 
+    BAR_ROW = {"invoice_id": 910, "doc_date": None, "karat_value": 24, "weight_grams": D("100"), "making_total": D("2000"), "item_id": None, "line_type": "SELL_OLD_GOLD",
+               "category_id": None, "category_code": "W", "piece_cost": None, "reversal_id": None, "line_name": "سبيكة 100 جرام", "z_category_id": 7, "z_code": "Z"}
+
+    def bar_rows(self, rows, extra_filters=None):
+        from datetime import date
+        from unittest import mock
+        rows = [{**r, "doc_date": date(2026, 10, 12)} for r in rows]
+        with mock.patch.object(FakeRepo, "making_profit_lines", lambda self, a, b: rows), \
+             mock.patch.object(FakeRepo, "category_costs", lambda self: [{"category_id": 7, "cost": D("30.00")}]), \
+             mock.patch.object(FakeRepo, "item_categories", lambda self: [{"id": 7, "code": "Z"}, {"id": 8, "code": "W"}]):
+            return self.service.run("makingprofit", {**self.PERIOD, **(extra_filters or {})})
+
+    def test_a_bar_or_pound_sold_from_the_scrap_is_letter_z_at_the_cost_of_z_not_w_at_zero(self):
+        """Owner 2026-11-28: bars and pounds sold from the scrap by weight have a cashback behind them; they are not ordinary scrap (W, cost 0)."""
+        pound = {**self.BAR_ROW, "invoice_id": 911, "karat_value": 21, "weight_grams": D("8"), "making_total": D("400"), "line_name": "جنيه ذهب"}
+        scrap = {**self.BAR_ROW, "invoice_id": 912, "weight_grams": D("10"), "making_total": D("300"), "line_name": None}
+        rows = self.rows(self.bar_rows([self.BAR_ROW, scrap]), 24)
+        z, w = rows["Z"], rows["W"]
+        self.assertEqual((z["pieces"], z["grams"], z["sold"], z["cost"], z["margin"]), (1, D("100.000"), D("2000.00"), D("3000.00"), D("-1000.00")))       # 30 x 100 g
+        self.assertEqual((w["pieces"], w["sold"], w["cost"], w["margin"]), (1, D("300.00"), D("0.00"), D("300.00")))                                      # ordinary scrap: unchanged
+        result = self.bar_rows([self.BAR_ROW, pound])
+        self.assertEqual(self.rows(result, 21)["Z"]["cost"], D("240.00"))                                                                                 # a 21K pound too: 30 x 8 g
+        self.assertNotIn("W", self.rows(result, 24))
+
+    def test_the_z_letter_filter_picks_up_the_bar_and_a_missing_z_letter_leaves_the_old_behaviour(self):
+        only_z = self.bar_rows([self.BAR_ROW], {"category": "7"})
+        self.assertEqual(list(self.rows(only_z, 24)), ["Z"])
+        no_z = self.bar_rows([{**self.BAR_ROW, "z_category_id": None, "z_code": None}])
+        w = self.rows(no_z, 24)["W"]
+        self.assertEqual((w["cost"], w["margin"]), (D("0.00"), D("2000.00")))                                                                              # no Z letter in the data: still W at zero
+
     def test_a_supplier_piece_uses_its_real_purchase_making(self):
         from datetime import date
         from unittest import mock
