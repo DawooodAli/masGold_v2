@@ -83,12 +83,12 @@ QtObject {
     // new screens use a few deliberate steps instead of ad-hoc numbers. Existing pages are
     // not mass-migrated; they adopt these as they are touched.
     readonly property string fontFamily: "Cairo"
-    readonly property int fontPageTitle: 18        // page heading
-    readonly property int fontSection: 14          // card / section title
+    readonly property int fontPageTitle: 20        // page heading
+    readonly property int fontSection: 15          // card / section title
     readonly property int fontNumber: 22           // the one key figure of a card
     readonly property int fontBodyStrong: 13       // emphasised body values
-    readonly property int fontBody: 12             // body text, table rows
-    readonly property int fontTableHeader: 11      // table headers, field labels
-    readonly property int fontCaption: 10          // helper / status text
+    readonly property int fontBody: 13             // body text, table rows
+    readonly property int fontTableHeader: 12      // table headers, field labels
+    readonly property int fontCaption: 11          // helper / status text
     readonly property int fontPriceHero: 34        // the dashboard's 21K sell / buy prices (read from a distance)
 }

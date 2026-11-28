@@ -42,7 +42,7 @@ Rectangle {
         function onFinalized(customerId) { depositDialog.close(); legacyDialog.close() }
     }
     component Txt: Label {
-        color: theme.textPrimary; font.family: "Cairo"; font.pixelSize: 13
+        color: theme.textPrimary; font.family: "Cairo"; font.pixelSize: theme.fontBodyStrong
         horizontalAlignment: Text.AlignRight; LayoutMirroring.enabled: false
         wrapMode: Text.Wrap; Layout.fillWidth: true
     }
@@ -96,7 +96,7 @@ Rectangle {
         RowLayout {
             visible: !page.embedded
             Layout.fillWidth: true; layoutDirection: Qt.RightToLeft
-            Txt { text: page.vm ? page.vm.header : ""; font.bold: true; font.pixelSize: 18 }
+            Txt { text: page.vm ? page.vm.header : ""; font.bold: true; font.pixelSize: theme.fontPageTitle }
             Btn { text: "تحديث"; enabled: page.vm && !page.vm.busy; onClicked: page.vm.refresh() }
             Item { Layout.fillWidth: true }
             Btn { goldOutline: true; text: "رجوع للعملاء"; enabled: page.vm && !page.vm.busy; onClicked: page.vm.close() }
@@ -104,7 +104,7 @@ Rectangle {
         RowLayout {
             visible: !page.embedded
             Layout.fillWidth: true; layoutDirection: Qt.RightToLeft
-            Txt { objectName: "accountBalance"; text: page.vm ? page.vm.balance : ""; color: theme.gold; font.pixelSize: 20 }
+            Txt { objectName: "accountBalance"; text: page.vm ? page.vm.balance : ""; color: theme.gold; font.pixelSize: theme.fontPageTitle }
             Txt { text: "آخر حركة: " + (page.vm ? page.vm.lastMovement : "") }
         }
         Txt { text: page.vm ? page.vm.message : ""; visible: text.length>0; color: theme.gold }

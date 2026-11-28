@@ -12,6 +12,9 @@ Item {
     signal backRequested()                                                       // owner 2026-11-13: the page is a section of الإدارة
 
     readonly property var vm: typeof marketTripVM !== "undefined" ? marketTripVM : null
+    // The dialogs are popups on the window overlay and may open while this page is HIDDEN (the suppliers page asks for a trade): a hidden page keeps a tiny or
+    // zero width, so their width follows the window, never page.width (owner 2026-11-28: the cash gold purchase dialog came out as a thin broken sliver).
+    readonly property real hostWidth: Overlay.overlay ? Overlay.overlay.width : (page.Window.window ? page.Window.window.width : 1080)
     readonly property var detail: vm ? vm.detail : ({})
     // Owner review (2026-10-20): the older custody actions (own melt / heat / bar lots / hand-over to a marketer / classify as logo) are hidden from the normal screen; the code and the
     // services stay, so a single switch brings them back. Their history stays readable and reversible from the history list.
@@ -66,7 +69,7 @@ Item {
         objectName: "noCustodyNotice"
         parent: Overlay.overlay
         anchors.centerIn: parent
-        width: Math.min(380, page.width - 40)
+        width: Math.min(380, page.hostWidth - 40)
         modal: true
         padding: 14
         closePolicy: Popup.CloseOnEscape
@@ -966,7 +969,7 @@ Item {
         }
         parent: Overlay.overlay
         anchors.centerIn: parent
-        width: Math.min(560, page.width - 24)
+        width: Math.min(560, page.hostWidth - 24)
         height: Math.min(Overlay.overlay ? Overlay.overlay.height - 24 : 620, 600)
         modal: true
         padding: 14
@@ -1153,7 +1156,7 @@ Item {
         onAboutToShow: payAmountField.forceActiveFocus()      // typing and Escape work at once, not after a click inside the popup
         parent: Overlay.overlay
         anchors.centerIn: parent
-        width: Math.min(560, page.width - 24)
+        width: Math.min(560, page.hostWidth - 24)
         height: Math.min(Overlay.overlay ? Overlay.overlay.height - 24 : 520, 520)
         modal: true
         padding: 14
@@ -1260,7 +1263,7 @@ Item {
         }
         parent: Overlay.overlay
         anchors.centerIn: parent
-        width: Math.min(560, page.width - 24)
+        width: Math.min(560, page.hostWidth - 24)
         height: Math.min(Overlay.overlay ? Overlay.overlay.height - 24 : 600, 600)
         modal: true
         padding: 14
@@ -1351,7 +1354,7 @@ Item {
         }
         parent: Overlay.overlay
         anchors.centerIn: parent
-        width: Math.min(560, page.width - 24)
+        width: Math.min(560, page.hostWidth - 24)
         height: Math.min(Overlay.overlay ? Overlay.overlay.height - 24 : 580, 580)
         modal: true
         padding: 14
@@ -1442,7 +1445,7 @@ Item {
         }
         parent: Overlay.overlay
         anchors.centerIn: parent
-        width: Math.min(560, page.width - 24)
+        width: Math.min(560, page.hostWidth - 24)
         height: Math.min(Overlay.overlay ? Overlay.overlay.height - 24 : 580, 580)
         modal: true
         padding: 14
@@ -1546,7 +1549,7 @@ Item {
         onAboutToShow: goldSettleSupplier.forceActiveFocus()      // typing and Escape work at once, not after a click inside the popup
         parent: Overlay.overlay
         anchors.centerIn: parent
-        width: Math.min(560, page.width - 24)
+        width: Math.min(560, page.hostWidth - 24)
         height: Math.min(Overlay.overlay ? Overlay.overlay.height - 24 : 640, 640)
         modal: true
         padding: 14
@@ -1741,7 +1744,7 @@ Item {
         }
         parent: Overlay.overlay
         anchors.centerIn: parent
-        width: Math.min(600, page.width - 24)
+        width: Math.min(600, page.hostWidth - 24)
         height: Math.min(Overlay.overlay ? Overlay.overlay.height - 24 : 680, 680)
         modal: true
         padding: 14
@@ -1955,7 +1958,7 @@ Item {
         }
         parent: Overlay.overlay
         anchors.centerIn: parent
-        width: Math.min(560, page.width - 24)
+        width: Math.min(560, page.hostWidth - 24)
         height: Math.min(Overlay.overlay ? Overlay.overlay.height - 24 : 660, 660)
         modal: true
         padding: 14
@@ -2107,7 +2110,7 @@ Item {
         }
         parent: Overlay.overlay
         anchors.centerIn: parent
-        width: Math.min(620, page.width - 24)
+        width: Math.min(620, page.hostWidth - 24)
         height: Math.min(Overlay.overlay ? Overlay.overlay.height - 24 : 600, 600)
         modal: true
         padding: 14
@@ -2243,7 +2246,7 @@ Item {
         }
         parent: Overlay.overlay
         anchors.centerIn: parent
-        width: Math.min(540, page.width - 24)
+        width: Math.min(540, page.hostWidth - 24)
         height: Math.min(Overlay.overlay ? Overlay.overlay.height - 24 : 520, 520)
         modal: true
         padding: 14
@@ -2312,7 +2315,7 @@ Item {
         }
         parent: Overlay.overlay
         anchors.centerIn: parent
-        width: Math.min(540, page.width - 24)
+        width: Math.min(540, page.hostWidth - 24)
         height: Math.min(Overlay.overlay ? Overlay.overlay.height - 24 : 500, 500)
         modal: true
         padding: 14
@@ -2376,7 +2379,7 @@ Item {
         }
         parent: Overlay.overlay
         anchors.centerIn: parent
-        width: Math.min(520, page.width - 24)
+        width: Math.min(520, page.hostWidth - 24)
         height: Math.min(Overlay.overlay ? Overlay.overlay.height - 24 : 440, 440)
         modal: true
         padding: 14
@@ -2444,7 +2447,7 @@ Item {
         }
         parent: Overlay.overlay
         anchors.centerIn: parent
-        width: Math.min(520, page.width - 24)
+        width: Math.min(520, page.hostWidth - 24)
         height: Math.min(Overlay.overlay ? Overlay.overlay.height - 24 : 560, 560)
         modal: true
         padding: 14
@@ -2510,7 +2513,7 @@ Item {
         }
         parent: Overlay.overlay
         anchors.centerIn: parent
-        width: Math.min(520, page.width - 24)
+        width: Math.min(520, page.hostWidth - 24)
         height: Math.min(Overlay.overlay ? Overlay.overlay.height - 24 : 460, 460)
         modal: true
         padding: 14
@@ -2574,7 +2577,7 @@ Item {
         }
         parent: Overlay.overlay
         anchors.centerIn: parent
-        width: Math.min(560, page.width - 24)
+        width: Math.min(560, page.hostWidth - 24)
         height: Math.min(Overlay.overlay ? Overlay.overlay.height - 24 : 520, 520)
         modal: true
         padding: 14
@@ -2680,7 +2683,7 @@ Item {
         }
         parent: Overlay.overlay
         anchors.centerIn: parent
-        width: Math.min(640, page.width - 24)
+        width: Math.min(640, page.hostWidth - 24)
         height: Math.min(Overlay.overlay ? Overlay.overlay.height - 24 : 640, 640)
         modal: true
         padding: 14
@@ -2861,7 +2864,7 @@ Item {
         }
         parent: Overlay.overlay
         anchors.centerIn: parent
-        width: Math.min(620, page.width - 24)
+        width: Math.min(620, page.hostWidth - 24)
         height: Math.min(Overlay.overlay ? Overlay.overlay.height - 24 : 640, 640)
         modal: true
         padding: 14
@@ -3043,7 +3046,7 @@ Item {
         readonly property bool hasSelection: lines().length > 0
         parent: Overlay.overlay
         anchors.centerIn: parent
-        width: Math.min(620, page.width - 24)
+        width: Math.min(620, page.hostWidth - 24)
         height: Math.min(Overlay.overlay ? Overlay.overlay.height - 24 : 600, 600)
         modal: true
         padding: 14
@@ -3161,7 +3164,7 @@ Item {
         readonly property bool hasSelection: lines().length > 0
         parent: Overlay.overlay
         anchors.centerIn: parent
-        width: Math.min(620, page.width - 24)
+        width: Math.min(620, page.hostWidth - 24)
         height: Math.min(Overlay.overlay ? Overlay.overlay.height - 24 : 600, 600)
         modal: true
         padding: 14
@@ -3272,7 +3275,7 @@ Item {
         onAboutToShow: reasonField.forceActiveFocus()      // typing and Escape work at once, not after a click inside the popup
         parent: Overlay.overlay
         anchors.centerIn: parent
-        width: Math.min(480, page.width - 24)
+        width: Math.min(480, page.hostWidth - 24)
         modal: true
         padding: 16
         closePolicy: Popup.CloseOnEscape

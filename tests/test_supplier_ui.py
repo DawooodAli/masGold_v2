@@ -383,6 +383,64 @@ class SupplierPageTests(harness.InvoicePageTests):
         self.wait_idle()
         return sid, str(draft["id"])
 
+    def test_the_cash_gold_tab_lists_the_trades_with_the_supplier_and_stays_inside_the_window(self):
+        """Owner 2026-11-28: gold bought from / sold to a supplier through market custody is seen on his page (read only, no account movement)."""
+        from datetime import datetime
+        from tests.test_customer_picker import inside, scene_rect, text_items
+        self.rights(*ALL)
+        self.open_suppliers()
+        sid, _ = self.posted_invoice()
+        self.db.cash_buys.append({"entry_id": 11, "trip_id": 11, "entry_no": 2, "trade_date": date(2026, 11, 27), "created_at": datetime(2026, 11, 27, 18, 0),
+                                  "total_price": D("602500.00"), "reference": "", "vendor_party_id": int(sid)})
+        self.db.cash_buy_lines += [{"entry_id": 11, "line_no": 1, "karat_value": 21, "weight_grams": D("60.000"), "line_price": D("372000.00")},
+                                   {"entry_id": 11, "line_no": 2, "karat_value": 18, "weight_grams": D("40.500"), "line_price": D("230500.00")}]
+        self.db.cash_sales.append({"entry_id": 15, "trip_id": 11, "entry_no": 6, "trade_date": date(2026, 11, 28), "created_at": datetime(2026, 11, 28, 9, 0),
+                                   "source_kind": "CUSTODY_GOLD", "karat_value": 21, "fineness_permille": None, "weight_grams": D("25.250"), "total_price": D("160000.00"),
+                                   "reference": "S-9", "buyer_party_id": int(sid)})
+        gold_before = self.svm.detail["goldText"]
+        self.svm.selectSupplier(sid)
+        self.wait_idle()
+        self.assertEqual(self.svm.detail["cashTradeCount"], 2)
+        self.assertEqual(self.svm.detail["goldText"], gold_before)                               # a trade is no account movement
+        self.assertIn("(2)", self.item("tabCash").property("text"))
+        self.click("tabCash")
+        review = os.getenv("MASGOLD_UI_REVIEW_DIR")
+        for width, height in harness.SIZES:
+            with self.subTest(size=(width, height)):
+                self.root.setWidth(width)
+                self.root.setHeight(height)
+                QTest.qWait(250)
+                ledger = self.item("supplierCashTrades")
+                self.assertTrue(ledger.property("visible"))
+                self.assertFalse(self.item("supplierGoldLedger").property("visible"))
+                rows = [r for r in ledger.property("contentItem").childItems() if r.property("visible") and r.height() > 0 and r.width() > 100 and r.height() < 400
+                        and any("جرام" in (t.property("text") or "") for t in text_items(r))]
+                self.assertEqual(len(rows), 2)
+                shown = " | ".join(t.property("text") for r in rows for t in text_items(r))
+                for needle in ("بيع ذهب للمورد", "شراء ذهب من المورد", "MT000011-2", "MT000011-6", "100.500 جرام", "25.250 جرام", "عيار 21: 60.000 جرام",
+                               "عيار 18: 40.500 جرام", "602,500", "S-9"):
+                    self.assertIn(needle, shown, f"{needle!r} is missing at {width}x{height}")
+                for row in rows:
+                    for item in text_items(row):
+                        self.assertTrue(inside(scene_rect(item), scene_rect(row)), f"{item.property('text')[:24]!r} leaves its row at {width}x{height}")
+                    self.assert_inside_window(row)
+                self.assertIn("لا تغيّر رصيد الذهب", self.text("cashTradesNote"))
+                if review:
+                    Path(review).mkdir(parents=True, exist_ok=True)
+                    self.root.grabWindow().save(str(Path(review) / f"supplier_cash_trades_{width}x{height}.png"))
+        self.assertEqual(self.warnings, [])
+
+    def test_a_supplier_without_cash_trades_says_so_on_the_cash_tab(self):
+        self.rights(*ALL)
+        self.open_suppliers()
+        self.posted_invoice()
+        self.assertNotIn("(", self.item("tabCash").property("text"))
+        self.click("tabCash")
+        QTest.qWait(150)
+        self.assertTrue(self.item("cashTradesEmpty").property("visible"))
+        self.assertIn("لا توجد مشتريات أو مبيعات ذهب نقدي", self.text("cashTradesEmpty"))
+        self.assertEqual(self.warnings, [])
+
     def test_the_tab_bar_shows_every_label_in_full_and_switches_tabs(self):
         self.rights(*ALL)
         self.open_suppliers()
@@ -430,7 +488,7 @@ class SupplierPageTests(harness.InvoicePageTests):
                     found.append((row, line))
         return found
 
-    def test_ledger_balance_lines_are_12_px_and_inside_their_rows_at_every_size(self):
+    def test_ledger_balance_lines_are_13_px_and_inside_their_rows_at_every_size(self):
         from tests.test_customer_picker import inside, px, scene_rect
         self.rights(*ALL)
         self.open_suppliers()
@@ -447,8 +505,8 @@ class SupplierPageTests(harness.InvoicePageTests):
                 if not lines:
                     findings.append(f"{label}: no balance line found")
                 for row, line in lines:
-                    if px(line) != 12:
-                        findings.append(f"{label}: balance line is {px(line)} px, expected 12")
+                    if px(line) != 13:
+                        findings.append(f"{label}: balance line is {px(line)} px, expected 13")
                     if not inside(scene_rect(line), scene_rect(row)):
                         findings.append(f"{label}: {line.property('text')[:24]!r} {scene_rect(line)} is outside its row {scene_rect(row)}")
         self.assertEqual(findings, [], "\n  " + "\n  ".join(findings))
@@ -491,9 +549,9 @@ class SupplierPageTests(harness.InvoicePageTests):
                 self.assertEqual(self.text("intakeVariance"), "⁦−87.660⁩")
                 self.assertEqual(self.text("intakeRemaining"), "87.660")
                 self.assertEqual(self.text("intakePercent"), "⁦12.3%⁩")
-                # compact group cards: every figure is still shown (labelled), in far less height than the old 148 px
+                # compact group cards: every figure is still shown (labelled), in far less height than the old 148 px (118 px with the 13 px base size)
                 for index in (0, 1):
-                    self.assertLess(self.item(f"intakeGroup_{index}").height(), 110, (width, index))
+                    self.assertLess(self.item(f"intakeGroup_{index}").height(), 130, (width, index))
                 shown, pending = set(), [self.item("intakeGroup_1")]
                 while pending:                                               # the visual tree: every label of the card
                     node = pending.pop()

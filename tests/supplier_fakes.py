@@ -48,6 +48,7 @@ class Db:
         self.closures = set()
         self.gold, self.making, self.links, self.audit_rows = [], [], [], []
         self.adjustments = []                     # 092: group gold adjustments
+        self.cash_buys, self.cash_buy_lines, self.cash_sales = [], [], []      # 053 / 054: cash gold trades through market custody (read only here)
         self.rate_adjustments = []                # 106: group making-rate adjustments
         self.account_adjustments = []             # 096: account differences
         self.karats = {1: {"id": 1, "karat_value": 21, "name": "21K", "is_active": 1},
@@ -259,6 +260,16 @@ class SupplierRepo:
 
     def making_balance(self, supplier_id):
         return sum((m["amount_delta"] for m in self.db.making if m["supplier_id"] == int(supplier_id)), D("0"))
+
+    def cash_gold_trades(self, supplier_id, limit=200):
+        sid = int(supplier_id)
+        return {"buys": [b for b in self.db.cash_buys if b["vendor_party_id"] == sid][:limit], "lines": list(self.db.cash_buy_lines),
+                "sales": [s for s in self.db.cash_sales if s["buyer_party_id"] == sid][:limit]}
+
+    def reversed_market_entries(self, entry_ids):
+        wanted = {int(i) for i in entry_ids}
+        return {int(c["source_id"]) for c in self.db.corrections if c["source_type"] == "MARKET_TRIP_ENTRY" and c["correction_type"] == "FULL_REVERSAL"
+                and int(c["source_id"]) in wanted}
 
     def gold_ledger(self, supplier_id, limit=200):
         rows, running = [], {}

@@ -147,7 +147,7 @@ Item {
             RowLayout {
                 Layout.fillWidth: true
                 layoutDirection: Qt.RightToLeft
-                Txt { text: side.title; color: side.accent; font.pixelSize: 16; font.bold: true }
+                Txt { text: side.title; color: side.accent; font.pixelSize: theme.fontSection; font.bold: true }
                 Item { Layout.fillWidth: true }
                 Txt { objectName: side.listName + "Count"; text: side.count + " قطعة"; color: theme.textPrimary
                       font.bold: true }
@@ -212,9 +212,9 @@ Item {
             spacing: 8
             ColumnLayout {
                 spacing: 2
-                Txt { text: "🔎 الجرد بالباركود"; color: theme.gold; font.pixelSize: 20; font.bold: true }
+                Txt { text: "🔎 الجرد بالباركود"; color: theme.gold; font.pixelSize: theme.fontPageTitle; font.bold: true }
                 Txt { text: "امسح كل قطعة موجودة — المخزون لا يتغيّر إلا بعد اعتماد الجرد"; color: theme.textMuted
-                      font.pixelSize: 12 }
+                      font.pixelSize: theme.fontBody }
             }
             Item { Layout.fillWidth: true }
             Button { objectName: "stocktakeBack"; text: "←  العودة للمخزون"; font.family: theme.fontFamily
@@ -536,7 +536,7 @@ Item {
         ColumnLayout {
             anchors.fill: parent
             spacing: 10
-            Txt { text: approveDialog.mode === "single" ? "حذف قطعة من المخزون" : "اعتماد الجرد وشطب المتبقي"; color: theme.amber; font.pixelSize: 17; font.bold: true; Layout.fillWidth: true }
+            Txt { text: approveDialog.mode === "single" ? "حذف قطعة من المخزون" : "اعتماد الجرد وشطب المتبقي"; color: theme.amber; font.pixelSize: theme.fontPageTitle; font.bold: true; Layout.fillWidth: true }
             Txt {
                 objectName: "stocktakePieceInfo"
                 visible: approveDialog.mode === "single"

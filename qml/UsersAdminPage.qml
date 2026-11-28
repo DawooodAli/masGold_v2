@@ -398,7 +398,7 @@ Item {
                                         Layout.fillWidth: true
                                         layoutDirection: Qt.RightToLeft
                                         spacing: 8
-                                        Txt { text: userRow.modelData.displayName; font.bold: true; font.pixelSize: 13 }
+                                        Txt { text: userRow.modelData.displayName; font.bold: true; font.pixelSize: theme.fontBodyStrong }
                                         Txt { text: userRow.modelData.username; color: theme.gold }
                                         Txt { visible: userRow.modelData.isSelf; text: "(أنت)"; color: theme.textMuted }
                                         Item { Layout.fillWidth: true }
@@ -406,7 +406,7 @@ Item {
                                     Txt { Layout.fillWidth: true
                                           text: userRow.modelData.rolesText + "  •  " + userRow.modelData.employee
                                                 + "  •  آخر دخول: " + userRow.modelData.lastLogin
-                                          color: theme.textMuted; font.pixelSize: 11 }
+                                          color: theme.textMuted; font.pixelSize: theme.fontTableHeader }
                                 }
                                 Txt {
                                     objectName: "userAdminState_" + userRow.modelData.id
@@ -578,9 +578,9 @@ Item {
                                             }
                                         }
                                         Txt { text: permRow.modelData.name; font.bold: true }
-                                        Txt { text: permRow.modelData.code; color: theme.textMuted; font.pixelSize: 10 }
+                                        Txt { text: permRow.modelData.code; color: theme.textMuted; font.pixelSize: theme.fontCaption }
                                         Txt { visible: permRow.modelData.ownerOnly; text: "للمالك فقط"; color: theme.gold
-                                              font.pixelSize: 10 }
+                                              font.pixelSize: theme.fontCaption }
                                         Item { Layout.fillWidth: true }
                                     }
                                 }

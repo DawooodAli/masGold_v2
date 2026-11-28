@@ -378,10 +378,10 @@ Item {
         contentItem: ColumnLayout {
             spacing: 10
             Label { Layout.fillWidth: true; text: "تأكيد التصحيح"; color: theme.red; font.family: theme.fontFamily
-                    font.pixelSize: 15; font.bold: true; horizontalAlignment: Text.AlignRight }
+                    font.pixelSize: theme.fontSection; font.bold: true; horizontalAlignment: Text.AlignRight }
             Label { objectName: "correctionConfirmText"; Layout.fillWidth: true
                     text: correctionPage.vm ? correctionPage.vm.confirmText : ""
-                    color: theme.textPrimary; font.family: theme.fontFamily; font.pixelSize: 13
+                    color: theme.textPrimary; font.family: theme.fontFamily; font.pixelSize: theme.fontBodyStrong
                     horizontalAlignment: Text.AlignRight; wrapMode: Text.WordWrap }
             RowLayout {
                 Layout.fillWidth: true; layoutDirection: Qt.RightToLeft; spacing: 8

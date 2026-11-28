@@ -17,7 +17,7 @@ ColumnLayout {
         id: historyButton
         property color accent: theme.gold
         font.family: "Cairo"
-        font.pixelSize: 12
+        font.pixelSize: theme.fontBody
         font.bold: true
         Layout.preferredHeight: 28
         topInset: 0
@@ -43,10 +43,10 @@ ColumnLayout {
         layoutDirection: Qt.RightToLeft
         spacing: 10
         Label { objectName: "accountHistoryTitle"; text: "حركات الحساب — " + panel.history.accountName
-                color: theme.gold; font.family: "Cairo"; font.pixelSize: 15; font.bold: true }
-        Label { text: "الرصيد الحالي"; color: theme.textMuted; font.family: "Cairo"; font.pixelSize: 12 }
+                color: theme.gold; font.family: "Cairo"; font.pixelSize: theme.fontSection; font.bold: true }
+        Label { text: "الرصيد الحالي"; color: theme.textMuted; font.family: "Cairo"; font.pixelSize: theme.fontBody }
         Label { objectName: "accountHistoryBalance"; text: panel.history.balanceText
-                color: theme.goldBright; font.family: "Cairo"; font.pixelSize: 15; font.bold: true }
+                color: theme.goldBright; font.family: "Cairo"; font.pixelSize: theme.fontSection; font.bold: true }
         Item { Layout.fillWidth: true }
         Repeater {
             model: [["", "الكل"], ["IN", "وارد"], ["OUT", "منصرف"]]
@@ -71,7 +71,7 @@ ColumnLayout {
               : panel.history.empty ? "لا توجد حركات لهذا الحساب" : "")
         color: panel.history.errorMessage ? theme.red : theme.textMuted
         font.family: "Cairo"
-        font.pixelSize: 12
+        font.pixelSize: theme.fontBody
         horizontalAlignment: Text.AlignRight
     }
 
@@ -107,14 +107,14 @@ ColumnLayout {
                         layoutDirection: Qt.RightToLeft
                         spacing: 8
                         Label { text: moveRow.modelData.label; color: theme.textPrimary; font.family: "Cairo"
-                                font.pixelSize: 13; font.bold: true }
+                                font.pixelSize: theme.fontBodyStrong; font.bold: true }
                         Label {
                             objectName: "accountMovementRef_" + moveRow.index
                             visible: text.length > 0
                             text: moveRow.modelData.reference
                             color: moveRow.modelData.invoiceId.length > 0 ? theme.gold : theme.textSecondary
                             font.family: "Cairo"
-                            font.pixelSize: 12
+                            font.pixelSize: theme.fontBody
                             font.underline: moveRow.modelData.invoiceId.length > 0 && refArea.containsMouse
                             MouseArea {
                                 id: refArea
@@ -133,7 +133,7 @@ ColumnLayout {
                             text: moveRow.modelData.customer
                             color: theme.textMuted
                             font.family: "Cairo"
-                            font.pixelSize: 12
+                            font.pixelSize: theme.fontBody
                             elide: Text.ElideLeft
                             horizontalAlignment: Text.AlignRight
                             font.underline: moveRow.modelData.customerId.length > 0 && customerArea.containsMouse
@@ -155,21 +155,21 @@ ColumnLayout {
                               .filter(function(v) { return v && v.length > 0 }).join("  •  ")
                         color: theme.textMuted
                         font.family: "Cairo"
-                        font.pixelSize: 11
+                        font.pixelSize: theme.fontTableHeader
                         horizontalAlignment: Text.AlignRight
                         elide: Text.ElideLeft
                     }
                 }
                 Label { text: moveRow.modelData.directionText
                         color: moveRow.modelData.incoming ? theme.green : theme.accountPayable
-                        font.family: "Cairo"; font.pixelSize: 11 }
+                        font.family: "Cairo"; font.pixelSize: theme.fontTableHeader }
                 Label {
                     objectName: "accountMovementAmount_" + moveRow.index
                     Layout.minimumWidth: 100
                     text: moveRow.modelData.amount
                     color: moveRow.modelData.incoming ? theme.green : theme.accountPayable
                     font.family: "Cairo"
-                    font.pixelSize: 14
+                    font.pixelSize: theme.fontSection
                     font.bold: true
                     horizontalAlignment: Text.AlignRight
                 }
@@ -183,7 +183,7 @@ ColumnLayout {
         spacing: 8
         HistoryButton { objectName: "accountHistoryNewer"; text: "الأحدث"; visible: panel.history.page > 1
                         onClicked: panel.history.previousPage() }
-        Label { text: "صفحة " + panel.history.page; color: theme.textMuted; font.family: "Cairo"; font.pixelSize: 12 }
+        Label { text: "صفحة " + panel.history.page; color: theme.textMuted; font.family: "Cairo"; font.pixelSize: theme.fontBody }
         HistoryButton { objectName: "accountHistoryOlder"; text: "الأقدم"; visible: panel.history.hasMore
                         onClicked: panel.history.nextPage() }
         Item { Layout.fillWidth: true }

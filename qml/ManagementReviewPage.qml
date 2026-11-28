@@ -63,7 +63,7 @@ Item {
             text: section.showCount ? section.title + "  •  " + section.count : section.title
             color: section.count > 0 ? theme.amber : theme.textMuted
             font.family: "Cairo"
-            font.pixelSize: 14
+            font.pixelSize: theme.fontSection
             font.bold: true
             horizontalAlignment: Text.AlignRight
         }
@@ -128,7 +128,7 @@ Item {
                     text: accountRow.account.name || ""
                     color: accountRow.account.active ? theme.textPrimary : theme.textMuted
                     font.family: "Cairo"
-                    font.pixelSize: 13
+                    font.pixelSize: theme.fontBodyStrong
                     font.bold: true
                 }
                 Rectangle {
@@ -144,7 +144,7 @@ Item {
                         text: accountRow.account.typeText || ""
                         color: theme.textSecondary
                         font.family: "Cairo"
-                        font.pixelSize: 10
+                        font.pixelSize: theme.fontCaption
                     }
                 }
                 Label {
@@ -152,7 +152,7 @@ Item {
                     text: accountRow.account.stateText || ""
                     color: accountRow.account.active ? theme.green : theme.amber
                     font.family: "Cairo"
-                    font.pixelSize: 11
+                    font.pixelSize: theme.fontTableHeader
                 }
                 Item { Layout.fillWidth: true }
                 Button {
@@ -161,7 +161,7 @@ Item {
                     id: toggleButton
                     text: accountRow.account.active ? "إيقاف" : "تفعيل"
                     font.family: "Cairo"
-                    font.pixelSize: 11
+                    font.pixelSize: theme.fontTableHeader
                     Layout.preferredHeight: 24
                     topInset: 0
                     bottomInset: 0
@@ -186,14 +186,14 @@ Item {
                     text: "عرض الحركات ◂"
                     color: theme.gold
                     font.family: "Cairo"
-                    font.pixelSize: 11
+                    font.pixelSize: theme.fontTableHeader
                 }
                 Label {
                     objectName: "accountBalance_" + accountRow.rowIndex
                     text: accountRow.account.balance || ""
                     color: theme.goldBright
                     font.family: "Cairo"
-                    font.pixelSize: 14
+                    font.pixelSize: theme.fontSection
                     font.bold: true
                 }
             }
@@ -208,7 +208,7 @@ Item {
                     text: "الرصيد الافتتاحي (مرة واحدة)"
                     color: theme.amber
                     font.family: "Cairo"
-                    font.pixelSize: 11
+                    font.pixelSize: theme.fontTableHeader
                 }
                 TextField {
                     id: openingField
@@ -216,7 +216,7 @@ Item {
                     visible: accountRow.account.canInitialize === true
                     Layout.preferredWidth: 110
                     font.family: "Cairo"
-                    font.pixelSize: 12
+                    font.pixelSize: theme.fontBody
                     horizontalAlignment: TextInput.AlignRight
                     inputMethodHints: Qt.ImhFormattedNumbersOnly
                     placeholderText: text.length > 0 ? "" : "المبلغ المعدود"
@@ -239,7 +239,7 @@ Item {
         id: actionButton
         property color accent: theme.gold
         font.family: "Cairo"
-        font.pixelSize: 12
+        font.pixelSize: theme.fontBody
         font.bold: true
         Layout.preferredHeight: 28
         implicitHeight: 28                  // a Flow ignores Layout.preferredHeight
@@ -285,13 +285,13 @@ Item {
                 layoutDirection: Qt.RightToLeft
                 spacing: 10
                 Label { text: card.review.sourceTitle || ""; color: theme.gold; font.family: "Cairo"
-                        font.pixelSize: 13; font.bold: true }
+                        font.pixelSize: theme.fontBodyStrong; font.bold: true }
                 Label { text: "فاتورة " + (card.review.invoice || ""); color: theme.textPrimary; font.family: "Cairo"
-                        font.pixelSize: 12 }
+                        font.pixelSize: theme.fontBody }
                 Label { text: card.review.customer || ""; color: theme.textSecondary; font.family: "Cairo"
-                        font.pixelSize: 12 }
+                        font.pixelSize: theme.fontBody }
                 Item { Layout.fillWidth: true }
-                Label { text: card.review.time || ""; color: theme.textMuted; font.family: "Cairo"; font.pixelSize: 11 }
+                Label { text: card.review.time || ""; color: theme.textMuted; font.family: "Cairo"; font.pixelSize: theme.fontTableHeader }
             }
             Label {
                 objectName: "inspectionDetails_" + card.rowIndex
@@ -302,7 +302,7 @@ Item {
                       .filter(function(t) { return t && t.length > 0 }).join("  •  ")
                 color: theme.textSecondary
                 font.family: "Cairo"
-                font.pixelSize: 12
+                font.pixelSize: theme.fontBody
                 horizontalAlignment: Text.AlignRight
                 wrapMode: Text.WordWrap
             }
@@ -310,7 +310,7 @@ Item {
                 Layout.fillWidth: true
                 layoutDirection: Qt.RightToLeft
                 spacing: 10
-                Label { text: "الباركود المسجل:"; color: theme.textSecondary; font.family: "Cairo"; font.pixelSize: 12 }
+                Label { text: "الباركود المسجل:"; color: theme.textSecondary; font.family: "Cairo"; font.pixelSize: theme.fontBody }
                 // Selectable, full value (never elided); a tooltip repeats it on hover.
                 TextEdit {
                     id: barcodeValue
@@ -321,14 +321,14 @@ Item {
                     color: theme.goldBright
                     selectionColor: theme.gold
                     font.family: "Cairo"
-                    font.pixelSize: 13
+                    font.pixelSize: theme.fontBodyStrong
                     font.bold: true
                     HoverHandler { id: barcodeHover }
                     ToolTip.visible: barcodeHover.hovered && text.length > 0
                     ToolTip.text: text
                 }
                 Label { text: "الحالة: " + (card.review.statusText || ""); color: theme.amber; font.family: "Cairo"
-                        font.pixelSize: 12 }
+                        font.pixelSize: theme.fontBody }
                 Item { Layout.fillWidth: true }
                 ActionButton {
                     objectName: "inspectionRestock_" + card.rowIndex
@@ -360,9 +360,9 @@ Item {
         spacing: 0
         Layout.fillWidth: true
         Label { Layout.fillWidth: true; text: parent.label; color: theme.textMuted; font.family: "Cairo"
-                font.pixelSize: 11; horizontalAlignment: Text.AlignRight }
+                font.pixelSize: theme.fontTableHeader; horizontalAlignment: Text.AlignRight }
         Label { Layout.fillWidth: true; text: parent.value || "—"; color: parent.valueColor; font.family: "Cairo"
-                font.pixelSize: 12; font.bold: true; horizontalAlignment: Text.AlignRight; wrapMode: Text.WordWrap }
+                font.pixelSize: theme.fontBody; font.bold: true; horizontalAlignment: Text.AlignRight; wrapMode: Text.WordWrap }
     }
 
     component FactGroup: Rectangle {
@@ -381,7 +381,7 @@ Item {
             anchors.margins: 6
             spacing: 3
             Label { Layout.fillWidth: true; text: group.title; color: theme.gold; font.family: "Cairo"
-                    font.pixelSize: 12; font.bold: true; horizontalAlignment: Text.AlignRight }
+                    font.pixelSize: theme.fontBody; font.bold: true; horizontalAlignment: Text.AlignRight }
         }
     }
 
@@ -409,13 +409,13 @@ Item {
                 layoutDirection: Qt.RightToLeft
                 spacing: 10
                 Label { objectName: "scrapExchange_" + scrapCard.rowIndex; text: scrapCard.review.exchange || ""
-                        color: theme.gold; font.family: "Cairo"; font.pixelSize: 13; font.bold: true }
+                        color: theme.gold; font.family: "Cairo"; font.pixelSize: theme.fontBodyStrong; font.bold: true }
                 Label { text: "فاتورة " + (scrapCard.review.invoice || ""); color: theme.textPrimary
-                        font.family: "Cairo"; font.pixelSize: 12 }
+                        font.family: "Cairo"; font.pixelSize: theme.fontBody }
                 Label { text: scrapCard.review.customer || ""; color: theme.textSecondary; font.family: "Cairo"
-                        font.pixelSize: 12; elide: Text.ElideLeft; Layout.maximumWidth: 200 }
+                        font.pixelSize: theme.fontBody; elide: Text.ElideLeft; Layout.maximumWidth: 200 }
                 Item { Layout.fillWidth: true }
-                Label { text: scrapCard.review.time || ""; color: theme.textMuted; font.family: "Cairo"; font.pixelSize: 11 }
+                Label { text: scrapCard.review.time || ""; color: theme.textMuted; font.family: "Cairo"; font.pixelSize: theme.fontTableHeader }
             }
             RowLayout {
                 Layout.fillWidth: true
@@ -423,8 +423,8 @@ Item {
                 spacing: 10
                 Label { text: [scrapCard.review.item, scrapCard.review.karat ? "عيار " + scrapCard.review.karat : "",
                                scrapCard.review.weight + " جرام"].filter(function(t) { return t && t.length > 0 }).join("  •  ")
-                        color: theme.textPrimary; font.family: "Cairo"; font.pixelSize: 12; font.bold: true }
-                Label { text: "الباركود:"; color: theme.textSecondary; font.family: "Cairo"; font.pixelSize: 12 }
+                        color: theme.textPrimary; font.family: "Cairo"; font.pixelSize: theme.fontBody; font.bold: true }
+                Label { text: "الباركود:"; color: theme.textSecondary; font.family: "Cairo"; font.pixelSize: theme.fontBody }
                 TextEdit {
                     objectName: "scrapBarcode_" + scrapCard.rowIndex
                     text: scrapCard.review.barcode || "بدون باركود"
@@ -433,11 +433,11 @@ Item {
                     color: theme.goldBright
                     selectionColor: theme.gold
                     font.family: "Cairo"
-                    font.pixelSize: 13
+                    font.pixelSize: theme.fontBodyStrong
                     font.bold: true
                 }
                 Label { objectName: "scrapItemId_" + scrapCard.rowIndex; text: "رقم القطعة #" + (scrapCard.review.itemId || "")
-                        color: theme.textSecondary; font.family: "Cairo"; font.pixelSize: 12 }
+                        color: theme.textSecondary; font.family: "Cairo"; font.pixelSize: theme.fontBody }
                 Item { Layout.fillWidth: true }
                 // The SAME stored barcode, reprinted through the barcode printer (never a new one).
                 ActionButton {
@@ -456,10 +456,10 @@ Item {
                 Rectangle { Layout.preferredWidth: 8; Layout.preferredHeight: 8; radius: 4; color: theme.priceBuy }
                 Label { objectName: "scrapDestination_" + scrapCard.rowIndex
                         text: "الموقع الحالي: " + (scrapCard.review.scrapDestination || "")
-                        color: theme.priceBuy; font.family: "Cairo"; font.pixelSize: 12; font.bold: true }
+                        color: theme.priceBuy; font.family: "Cairo"; font.pixelSize: theme.fontBody; font.bold: true }
                 Label { objectName: "scrapState_" + scrapCard.rowIndex
                         text: "محوّلة إلى الكسر — " + (scrapCard.review.scrapState || "")
-                        color: theme.amber; font.family: "Cairo"; font.pixelSize: 12 }
+                        color: theme.amber; font.family: "Cairo"; font.pixelSize: theme.fontBody }
                 Item { Layout.fillWidth: true }
             }
             RowLayout {
@@ -473,7 +473,7 @@ Item {
                     enabled: !reviewsVM.inspectionBusy
                     text: "إرجاع من الكسر إلى المخزون"
                     font.family: "Cairo"
-                    font.pixelSize: 12
+                    font.pixelSize: theme.fontBody
                     font.bold: true
                     Layout.preferredHeight: 30
                     topInset: 0
@@ -544,7 +544,7 @@ Item {
                 Layout.fillWidth: true
                 spacing: 2
                 Label { Layout.fillWidth: true; text: "سجل الحركة"; color: theme.gold; font.family: "Cairo"
-                        font.pixelSize: 12; font.bold: true; horizontalAlignment: Text.AlignRight }
+                        font.pixelSize: theme.fontBody; font.bold: true; horizontalAlignment: Text.AlignRight }
                 Repeater {
                     model: scrapCard.review.timeline || []
                     RowLayout {
@@ -553,11 +553,11 @@ Item {
                         spacing: 8
                         Rectangle { Layout.preferredWidth: 6; Layout.preferredHeight: 6; radius: 3; color: theme.gold }
                         Label { objectName: "scrapEvent_" + scrapCard.rowIndex + "_" + index; text: modelData.title
-                                color: theme.textPrimary; font.family: "Cairo"; font.pixelSize: 12; font.bold: true }
-                        Label { text: modelData.detail; color: theme.textSecondary; font.family: "Cairo"; font.pixelSize: 11
+                                color: theme.textPrimary; font.family: "Cairo"; font.pixelSize: theme.fontBody; font.bold: true }
+                        Label { text: modelData.detail; color: theme.textSecondary; font.family: "Cairo"; font.pixelSize: theme.fontTableHeader
                                 Layout.fillWidth: true; horizontalAlignment: Text.AlignRight; elide: Text.ElideLeft }
                         Label { text: [modelData.by, modelData.at].filter(function(t) { return t && t.length > 0 }).join("  •  ")
-                                color: theme.textMuted; font.family: "Cairo"; font.pixelSize: 11 }
+                                color: theme.textMuted; font.family: "Cairo"; font.pixelSize: theme.fontTableHeader }
                     }
                 }
             }
@@ -587,7 +587,7 @@ Item {
                       : (confirmDialog.outcome === "RETURN_TO_STOCK" ? "إرجاع القطعة للمخزون" : "تحويل القطعة إلى الكسر")
                 color: theme.gold
                 font.family: "Cairo"
-                font.pixelSize: 15
+                font.pixelSize: theme.fontSection
                 font.bold: true
                 horizontalAlignment: Text.AlignRight
             }
@@ -603,7 +603,7 @@ Item {
                          : "سيتم تحويل القطعة نهائياً إلى رصيد الكسر، ولن تعود قابلة للبيع بالباركود المسجل. هل تريد المتابعة؟")
                 color: theme.textPrimary
                 font.family: "Cairo"
-                font.pixelSize: 13
+                font.pixelSize: theme.fontBodyStrong
                 horizontalAlignment: Text.AlignRight
                 wrapMode: Text.WordWrap
             }
@@ -616,7 +616,7 @@ Item {
                       + (confirmDialog.review.inScrap ? "  •  " + (confirmDialog.review.exchange || "") : "")
                 color: confirmDialog.outcome === "RETURN_TO_STOCK" ? theme.priceBuy : theme.amber
                 font.family: "Cairo"
-                font.pixelSize: 12
+                font.pixelSize: theme.fontBody
                 font.bold: true
                 horizontalAlignment: Text.AlignRight
                 wrapMode: Text.WordWrap
@@ -666,16 +666,16 @@ Item {
             RowLayout {
                 Layout.fillWidth: true
                 layoutDirection: Qt.RightToLeft
-                Label { text: row.title; color: theme.textPrimary; font.family: "Cairo"; font.pixelSize: 13; font.bold: true }
+                Label { text: row.title; color: theme.textPrimary; font.family: "Cairo"; font.pixelSize: theme.fontBodyStrong; font.bold: true }
                 Item { Layout.fillWidth: true }
-                Label { text: row.side; color: theme.textMuted; font.family: "Cairo"; font.pixelSize: 11 }
+                Label { text: row.side; color: theme.textMuted; font.family: "Cairo"; font.pixelSize: theme.fontTableHeader }
             }
             Label {
                 Layout.fillWidth: true
                 text: row.line1
                 color: theme.textSecondary
                 font.family: "Cairo"
-                font.pixelSize: 12
+                font.pixelSize: theme.fontBody
                 horizontalAlignment: Text.AlignRight
                 elide: Text.ElideLeft
             }
@@ -685,7 +685,7 @@ Item {
                 text: row.line2
                 color: theme.textMuted
                 font.family: "Cairo"
-                font.pixelSize: 11
+                font.pixelSize: theme.fontTableHeader
                 horizontalAlignment: Text.AlignRight
                 elide: Text.ElideLeft
             }
@@ -720,16 +720,16 @@ Item {
                 Layout.fillWidth: true
                 layoutDirection: Qt.RightToLeft
                 spacing: 10
-                Label { text: caseCard.review.title + " — " + caseCard.review.reason; color: theme.textPrimary; font.family: "Cairo"; font.pixelSize: 14; font.bold: true }
+                Label { text: caseCard.review.title + " — " + caseCard.review.reason; color: theme.textPrimary; font.family: "Cairo"; font.pixelSize: theme.fontSection; font.bold: true }
                 Item { Layout.fillWidth: true }
-                Label { text: (caseCard.review.time || "") + (caseCard.review.salesperson ? " • " + caseCard.review.salesperson : ""); color: theme.textMuted; font.family: "Cairo"; font.pixelSize: 11 }
+                Label { text: (caseCard.review.time || "") + (caseCard.review.salesperson ? " • " + caseCard.review.salesperson : ""); color: theme.textMuted; font.family: "Cairo"; font.pixelSize: theme.fontTableHeader }
             }
             Label {
                 Layout.fillWidth: true
                 text: (caseCard.review.details || "") + "  •  " + (caseCard.review.customer || "") + (caseCard.review.notes ? "  •  " + caseCard.review.notes : "")
                 color: theme.textSecondary
                 font.family: "Cairo"
-                font.pixelSize: 12
+                font.pixelSize: theme.fontBody
                 horizontalAlignment: Text.AlignRight
                 wrapMode: Text.WordWrap
             }
@@ -838,7 +838,7 @@ Item {
                 Layout.fillWidth: true
                 layoutDirection: Qt.RightToLeft
                 spacing: 10
-                Label { text: reviewCard.review.title || ""; color: theme.textPrimary; font.family: "Cairo"; font.pixelSize: 14; font.bold: true }
+                Label { text: reviewCard.review.title || ""; color: theme.textPrimary; font.family: "Cairo"; font.pixelSize: theme.fontSection; font.bold: true }
                 Rectangle {
                     visible: (reviewCard.review.invoice || "").length > 0
                     implicitWidth: invoiceLabel.implicitWidth + 16
@@ -846,18 +846,18 @@ Item {
                     radius: 11
                     color: "transparent"
                     border.color: theme.gold
-                    Label { id: invoiceLabel; anchors.centerIn: parent; text: "فاتورة " + (reviewCard.review.invoice || ""); color: theme.gold; font.family: "Cairo"; font.pixelSize: 12 }
+                    Label { id: invoiceLabel; anchors.centerIn: parent; text: "فاتورة " + (reviewCard.review.invoice || ""); color: theme.gold; font.family: "Cairo"; font.pixelSize: theme.fontBody }
                 }
                 Item { Layout.fillWidth: true }
-                Label { text: (reviewCard.review.time || "") + (reviewCard.review.by ? " • " + reviewCard.review.by : ""); color: theme.textMuted; font.family: "Cairo"; font.pixelSize: 11 }
+                Label { text: (reviewCard.review.time || "") + (reviewCard.review.by ? " • " + reviewCard.review.by : ""); color: theme.textMuted; font.family: "Cairo"; font.pixelSize: theme.fontTableHeader }
             }
             Flow {
                 Layout.fillWidth: true
                 visible: reviewCard.review.price !== undefined && (reviewCard.review.price || "").length > 0
                 layoutDirection: Qt.RightToLeft
                 spacing: 16
-                Label { text: "سعر البيع الفعلي  " + reviewCard.review.price; color: theme.textPrimary; font.family: "Cairo"; font.pixelSize: 13; font.bold: true }
-                Label { visible: (reviewCard.review.salesperson || "").length > 0; text: "البائع: " + reviewCard.review.salesperson; color: theme.textSecondary; font.family: "Cairo"; font.pixelSize: 12 }
+                Label { text: "سعر البيع الفعلي  " + reviewCard.review.price; color: theme.textPrimary; font.family: "Cairo"; font.pixelSize: theme.fontBodyStrong; font.bold: true }
+                Label { visible: (reviewCard.review.salesperson || "").length > 0; text: "البائع: " + reviewCard.review.salesperson; color: theme.textSecondary; font.family: "Cairo"; font.pixelSize: theme.fontBody }
             }
             Repeater {
                 model: reviewCard.groups
@@ -865,8 +865,8 @@ Item {
                     Layout.fillWidth: true
                     layoutDirection: Qt.RightToLeft
                     spacing: 10
-                    Label { text: "فئة " + modelData.category; color: theme.textSecondary; font.family: "Cairo"; font.pixelSize: 12; Layout.preferredWidth: 80; horizontalAlignment: Text.AlignRight }
-                    Label { text: modelData.average + " ج / جرام"; color: theme.textPrimary; font.family: "Cairo"; font.pixelSize: 13; font.bold: true }
+                    Label { text: "فئة " + modelData.category; color: theme.textSecondary; font.family: "Cairo"; font.pixelSize: theme.fontBody; Layout.preferredWidth: 80; horizontalAlignment: Text.AlignRight }
+                    Label { text: modelData.average + " ج / جرام"; color: theme.textPrimary; font.family: "Cairo"; font.pixelSize: theme.fontBodyStrong; font.bold: true }
                     Rectangle {
                         readonly property color badge: modelData.status === "OUT_OF_RANGE" ? theme.red
                                                       : modelData.status === "WITHIN_RANGE" ? theme.green : theme.textMuted
@@ -875,7 +875,7 @@ Item {
                         radius: 11
                         color: "transparent"
                         border.color: badge
-                        Label { id: badgeLabel; anchors.centerIn: parent; text: modelData.statusText; color: parent.badge; font.family: "Cairo"; font.pixelSize: 11 }
+                        Label { id: badgeLabel; anchors.centerIn: parent; text: modelData.statusText; color: parent.badge; font.family: "Cairo"; font.pixelSize: theme.fontTableHeader }
                     }
                     Item { Layout.fillWidth: true }
                 }
@@ -886,7 +886,7 @@ Item {
                 text: reviewCard.review.details || ""
                 color: theme.textSecondary
                 font.family: "Cairo"
-                font.pixelSize: 12
+                font.pixelSize: theme.fontBody
                 horizontalAlignment: Text.AlignRight
                 wrapMode: Text.WordWrap
             }
@@ -924,7 +924,7 @@ Item {
                 rightPadding: 6
                 color: theme.gold
                 font.family: "Cairo"
-                font.pixelSize: 18
+                font.pixelSize: theme.fontPageTitle
                 font.bold: true
             }
             ActionButton {
@@ -1033,7 +1033,7 @@ Item {
                             text: summaryCard.modelData.title
                             color: theme.textSecondary
                             font.family: "Cairo"
-                            font.pixelSize: 12
+                            font.pixelSize: theme.fontBody
                             horizontalAlignment: Text.AlignRight
                             elide: Text.ElideLeft
                         }
@@ -1046,7 +1046,7 @@ Item {
                                 text: summaryCard.modelData.code === "GOLD_POSITION" ? "21K" : summaryCard.modelData.count
                                 color: summaryCard.modelData.pending ? theme.goldBright : theme.textPrimary
                                 font.family: "Cairo"
-                                font.pixelSize: 18
+                                font.pixelSize: theme.fontPageTitle
                                 font.bold: true
                             }
                             Label {
@@ -1058,7 +1058,7 @@ Item {
                                        : summaryCard.modelData.code === "ACCOUNTS" || summaryCard.modelData.code === "GOLD_POSITION"
                                          ? theme.textMuted : theme.green
                                 font.family: "Cairo"
-                                font.pixelSize: 11
+                                font.pixelSize: theme.fontTableHeader
                                 horizontalAlignment: Text.AlignRight
                                 elide: Text.ElideLeft
                             }
@@ -1115,7 +1115,7 @@ Item {
                     text: "✓ لا توجد مراجعات معلّقة"
                     color: theme.green
                     font.family: "Cairo"
-                    font.pixelSize: 13
+                    font.pixelSize: theme.fontBodyStrong
                     horizontalAlignment: Text.AlignRight
                 }
 
@@ -1132,7 +1132,7 @@ Item {
                         text: reviewsVM.goldPositionError
                         color: theme.red
                         font.family: "Cairo"
-                        font.pixelSize: 12
+                        font.pixelSize: theme.fontBody
                         horizontalAlignment: Text.AlignRight
                         wrapMode: Text.WordWrap
                     }
@@ -1144,7 +1144,7 @@ Item {
                                                    + " جرام فعلي — غير داخل في الإجمالي (لا يُستنتج العيار)." : ""
                         color: theme.amber
                         font.family: "Cairo"
-                        font.pixelSize: 12
+                        font.pixelSize: theme.fontBody
                         horizontalAlignment: Text.AlignRight
                         wrapMode: Text.WordWrap
                     }
@@ -1157,7 +1157,7 @@ Item {
                             text: "⚠ " + modelData
                             color: theme.red
                             font.family: "Cairo"
-                            font.pixelSize: 12
+                            font.pixelSize: theme.fontBody
                             horizontalAlignment: Text.AlignRight
                             wrapMode: Text.WordWrap
                         }
@@ -1184,7 +1184,7 @@ Item {
                             text: "للاطلاع فقط — لا يشمل أرصدة الموردين ولا يُخصم منها."
                             color: theme.textMuted
                             font.family: "Cairo"
-                            font.pixelSize: 11
+                            font.pixelSize: theme.fontTableHeader
                             horizontalAlignment: Text.AlignRight
                         }
                     }
@@ -1205,7 +1205,7 @@ Item {
                                 Layout.fillWidth: true
                                 spacing: 2
                                 Label { Layout.fillWidth: true; text: goldGroup.modelData.title; color: theme.gold; font.family: "Cairo"
-                                        font.pixelSize: 13; font.bold: true; horizontalAlignment: Text.AlignRight }
+                                        font.pixelSize: theme.fontBodyStrong; font.bold: true; horizontalAlignment: Text.AlignRight }
                                 Repeater {
                                     model: goldGroup.modelData.rows
                                     Label {
@@ -1217,13 +1217,13 @@ Item {
                                               + "  —  21K: " + modelData.eq21
                                         color: theme.textSecondary
                                         font.family: "Cairo"
-                                        font.pixelSize: 12
+                                        font.pixelSize: theme.fontBody
                                         horizontalAlignment: Text.AlignRight
                                         wrapMode: Text.WordWrap
                                     }
                                 }
                                 Label { Layout.fillWidth: true; visible: goldGroup.modelData.rows.length === 0; text: "لا يوجد"
-                                        color: theme.textMuted; font.family: "Cairo"; font.pixelSize: 11
+                                        color: theme.textMuted; font.family: "Cairo"; font.pixelSize: theme.fontTableHeader
                                         horizontalAlignment: Text.AlignRight }
                             }
                         }
@@ -1293,7 +1293,7 @@ Item {
                                 Layout.fillWidth: true
                                 layoutDirection: Qt.RightToLeft
                                 spacing: 6
-                                Label { text: "نوع التحويل"; color: theme.gold; font.family: "Cairo"; font.pixelSize: 12; font.bold: true }
+                                Label { text: "نوع التحويل"; color: theme.gold; font.family: "Cairo"; font.pixelSize: theme.fontBody; font.bold: true }
                                 ComboBox {
                                     id: modeCombo
                                     objectName: "transferMode"
@@ -1302,7 +1302,7 @@ Item {
                                     currentIndex: 0
                                     font.family: "Cairo"
                                 }
-                                Label { text: transferForm.mode === "FROM" ? "إلى حساب" : "من حساب"; color: theme.textSecondary; font.family: "Cairo"; font.pixelSize: 12 }
+                                Label { text: transferForm.mode === "FROM" ? "إلى حساب" : "من حساب"; color: theme.textSecondary; font.family: "Cairo"; font.pixelSize: theme.fontBody }
                                 ComboBox {
                                     id: transferFrom
                                     objectName: "transferFrom"
@@ -1312,7 +1312,7 @@ Item {
                                     onCountChanged: if (currentIndex < 0 && count > 0) currentIndex = 0
                                     font.family: "Cairo"
                                 }
-                                Label { visible: transferForm.mode === "BANK"; text: "إلى"; color: theme.textSecondary; font.family: "Cairo"; font.pixelSize: 12 }
+                                Label { visible: transferForm.mode === "BANK"; text: "إلى"; color: theme.textSecondary; font.family: "Cairo"; font.pixelSize: theme.fontBody }
                                 ComboBox {
                                     id: transferTo
                                     objectName: "transferTo"
@@ -1323,7 +1323,7 @@ Item {
                                     onCountChanged: if (currentIndex < 0 && count > 1) currentIndex = 1
                                     font.family: "Cairo"
                                 }
-                                Label { visible: transferForm.mode === "MKT"; text: "المورد / المسوقجي"; color: theme.textSecondary; font.family: "Cairo"; font.pixelSize: 12 }
+                                Label { visible: transferForm.mode === "MKT"; text: "المورد / المسوقجي"; color: theme.textSecondary; font.family: "Cairo"; font.pixelSize: theme.fontBody }
                                 ComboBox {
                                     id: transferMarketer
                                     objectName: "transferMarketer"
@@ -1346,7 +1346,7 @@ Item {
                                     objectName: "transferAmount"
                                     Layout.preferredWidth: 130
                                     font.family: "Cairo"
-                                    font.pixelSize: 12
+                                    font.pixelSize: theme.fontBody
                                     inputMethodHints: Qt.ImhFormattedNumbersOnly
                                     horizontalAlignment: TextInput.AlignRight
                                     placeholderText: text.length > 0 ? "" : "المبلغ"
@@ -1356,7 +1356,7 @@ Item {
                                     objectName: "transferNote"
                                     Layout.fillWidth: true
                                     font.family: "Cairo"
-                                    font.pixelSize: 12
+                                    font.pixelSize: theme.fontBody
                                     horizontalAlignment: TextInput.AlignRight
                                     placeholderText: text.length > 0 ? "" : "ملاحظة (اختياري)"
                                 }
@@ -1389,7 +1389,7 @@ Item {
                                 text: reviewsVM.accountMessage
                                 color: reviewsVM.accountMessageIsError ? theme.red : theme.green
                                 font.family: "Cairo"
-                                font.pixelSize: 12
+                                font.pixelSize: theme.fontBody
                                 horizontalAlignment: Text.AlignRight
                                 wrapMode: Text.WordWrap
                             }
@@ -1415,10 +1415,10 @@ Item {
                                 Layout.fillWidth: true
                                 layoutDirection: Qt.RightToLeft
                                 spacing: 14
-                                Label { text: "الحساب الخاص"; color: theme.gold; font.family: "Cairo"; font.pixelSize: 14; font.bold: true }
-                                Label { objectName: "privateBalance"; text: "الرصيد: " + (reviewsVM.privateAccount.balance || "0.00 ج"); color: theme.textPrimary; font.family: "Cairo"; font.pixelSize: 13; font.bold: true }
-                                Label { text: "حوّلت له: " + (reviewsVM.privateAccount.totalIn || "0.00 ج"); color: theme.green; font.family: "Cairo"; font.pixelSize: 12 }
-                                Label { text: "رجع منه: " + (reviewsVM.privateAccount.totalOut || "0.00 ج"); color: theme.amber; font.family: "Cairo"; font.pixelSize: 12 }
+                                Label { text: "الحساب الخاص"; color: theme.gold; font.family: "Cairo"; font.pixelSize: theme.fontSection; font.bold: true }
+                                Label { objectName: "privateBalance"; text: "الرصيد: " + (reviewsVM.privateAccount.balance || "0.00 ج"); color: theme.textPrimary; font.family: "Cairo"; font.pixelSize: theme.fontBodyStrong; font.bold: true }
+                                Label { text: "حوّلت له: " + (reviewsVM.privateAccount.totalIn || "0.00 ج"); color: theme.green; font.family: "Cairo"; font.pixelSize: theme.fontBody }
+                                Label { text: "رجع منه: " + (reviewsVM.privateAccount.totalOut || "0.00 ج"); color: theme.amber; font.family: "Cairo"; font.pixelSize: theme.fontBody }
                                 Item { Layout.fillWidth: true }
                             }
                             Repeater {
@@ -1431,12 +1431,12 @@ Item {
                                     layoutDirection: Qt.RightToLeft
                                     spacing: 10
                                     opacity: modelData.voided ? 0.5 : 1
-                                    Label { text: modelData.text + (modelData.voided ? " (معكوس)" : ""); color: modelData.toPrivate ? theme.green : theme.amber; font.family: "Cairo"; font.pixelSize: 12; Layout.preferredWidth: 130; horizontalAlignment: Text.AlignRight }
-                                    Label { text: modelData.account; color: theme.textSecondary; font.family: "Cairo"; font.pixelSize: 12; Layout.preferredWidth: 120; horizontalAlignment: Text.AlignRight }
-                                    Label { text: modelData.amount; color: theme.textPrimary; font.family: "Cairo"; font.pixelSize: 12; font.bold: true; Layout.preferredWidth: 110; horizontalAlignment: Text.AlignRight }
-                                    Label { text: modelData.date; color: theme.textMuted; font.family: "Cairo"; font.pixelSize: 11 }
-                                    Label { text: modelData.note; color: theme.textMuted; font.family: "Cairo"; font.pixelSize: 11; elide: Text.ElideLeft; Layout.fillWidth: true; horizontalAlignment: Text.AlignRight }
-                                    Label { text: "الرصيد " + modelData.balance; color: theme.textSecondary; font.family: "Cairo"; font.pixelSize: 11 }
+                                    Label { text: modelData.text + (modelData.voided ? " (معكوس)" : ""); color: modelData.toPrivate ? theme.green : theme.amber; font.family: "Cairo"; font.pixelSize: theme.fontBody; Layout.preferredWidth: 130; horizontalAlignment: Text.AlignRight }
+                                    Label { text: modelData.account; color: theme.textSecondary; font.family: "Cairo"; font.pixelSize: theme.fontBody; Layout.preferredWidth: 120; horizontalAlignment: Text.AlignRight }
+                                    Label { text: modelData.amount; color: theme.textPrimary; font.family: "Cairo"; font.pixelSize: theme.fontBody; font.bold: true; Layout.preferredWidth: 110; horizontalAlignment: Text.AlignRight }
+                                    Label { text: modelData.date; color: theme.textMuted; font.family: "Cairo"; font.pixelSize: theme.fontTableHeader }
+                                    Label { text: modelData.note; color: theme.textMuted; font.family: "Cairo"; font.pixelSize: theme.fontTableHeader; elide: Text.ElideLeft; Layout.fillWidth: true; horizontalAlignment: Text.AlignRight }
+                                    Label { text: "الرصيد " + modelData.balance; color: theme.textSecondary; font.family: "Cairo"; font.pixelSize: theme.fontTableHeader }
                                 }
                             }
                             Label {
@@ -1444,7 +1444,7 @@ Item {
                                 text: "لا توجد تحويلات على الحساب الخاص بعد."
                                 color: theme.textMuted
                                 font.family: "Cairo"
-                                font.pixelSize: 12
+                                font.pixelSize: theme.fontBody
                             }
                         }
                     }
@@ -1470,13 +1470,13 @@ Item {
                             anchors.margins: 6
                             layoutDirection: Qt.RightToLeft
                             spacing: 6
-                            Label { text: "حساب جديد"; color: theme.gold; font.family: "Cairo"; font.pixelSize: 12; font.bold: true }
+                            Label { text: "حساب جديد"; color: theme.gold; font.family: "Cairo"; font.pixelSize: theme.fontBody; font.bold: true }
                             TextField {
                                 id: newAccountName
                                 objectName: "newAccountName"
                                 Layout.preferredWidth: 150
                                 font.family: "Cairo"
-                                font.pixelSize: 12
+                                font.pixelSize: theme.fontBody
                                 horizontalAlignment: TextInput.AlignRight
                                 placeholderText: text.length > 0 ? "" : "اسم الحساب"
                             }
@@ -1485,7 +1485,7 @@ Item {
                                 objectName: "newAccountBank"
                                 Layout.preferredWidth: 110
                                 font.family: "Cairo"
-                                font.pixelSize: 12
+                                font.pixelSize: theme.fontBody
                                 horizontalAlignment: TextInput.AlignRight
                                 placeholderText: text.length > 0 ? "" : "البنك / الشبكة"
                             }
@@ -1496,7 +1496,7 @@ Item {
                                     objectName: "newAccountType_" + modelData[0]
                                     text: modelData[1]
                                     font.family: "Cairo"
-                                    font.pixelSize: 11
+                                    font.pixelSize: theme.fontTableHeader
                                     highlighted: reviewPage.newAccountType === modelData[0]
                                     onClicked: reviewPage.newAccountType = modelData[0]
                                 }
@@ -1506,7 +1506,7 @@ Item {
                                 objectName: "newAccountOpening"
                                 Layout.preferredWidth: 110
                                 font.family: "Cairo"
-                                font.pixelSize: 12
+                                font.pixelSize: theme.fontBody
                                 horizontalAlignment: TextInput.AlignRight
                                 inputMethodHints: Qt.ImhFormattedNumbersOnly
                                 placeholderText: text.length > 0 ? "" : "الرصيد الافتتاحي"
@@ -1537,7 +1537,7 @@ Item {
                         text: reviewsVM.accountMessage
                         color: reviewsVM.accountMessageIsError ? theme.red : theme.green
                         font.family: "Cairo"
-                        font.pixelSize: 12
+                        font.pixelSize: theme.fontBody
                         horizontalAlignment: Text.AlignRight
                         wrapMode: Text.WordWrap
                     }
@@ -1575,21 +1575,21 @@ Item {
                                     layoutDirection: Qt.RightToLeft
                                     spacing: 10
                                     Label { text: "مرتجع " + approvalCard.modelData.code; color: theme.gold; font.family: "Cairo"
-                                            font.pixelSize: 13; font.bold: true }
+                                            font.pixelSize: theme.fontBodyStrong; font.bold: true }
                                     Label { text: "فاتورة " + approvalCard.modelData.invoice + "  (" + approvalCard.modelData.invoiceDate + ")"
-                                            color: theme.textPrimary; font.family: "Cairo"; font.pixelSize: 12 }
+                                            color: theme.textPrimary; font.family: "Cairo"; font.pixelSize: theme.fontBody }
                                     Label { text: approvalCard.modelData.customer; color: theme.textSecondary; font.family: "Cairo"
-                                            font.pixelSize: 12 }
+                                            font.pixelSize: theme.fontBody }
                                     Item { Layout.fillWidth: true }
                                     Label { text: approvalCard.modelData.age + "  •  " + approvalCard.modelData.deadline
-                                            color: theme.amber; font.family: "Cairo"; font.pixelSize: 11 }
+                                            color: theme.amber; font.family: "Cairo"; font.pixelSize: theme.fontTableHeader }
                                 }
                                 Label {
                                     Layout.fillWidth: true
                                     text: approvalCard.modelData.lines
                                     color: theme.textSecondary
                                     font.family: "Cairo"
-                                    font.pixelSize: 12
+                                    font.pixelSize: theme.fontBody
                                     horizontalAlignment: Text.AlignRight
                                     wrapMode: Text.WordWrap
                                 }
@@ -1598,11 +1598,11 @@ Item {
                                     layoutDirection: Qt.RightToLeft
                                     spacing: 10
                                     Label { text: approvalCard.modelData.estimate; color: theme.priceBuy; font.family: "Cairo"
-                                            font.pixelSize: 12; font.bold: true }
+                                            font.pixelSize: theme.fontBody; font.bold: true }
                                     Label { text: approvalCard.modelData.making; color: theme.textMuted; font.family: "Cairo"
-                                            font.pixelSize: 12 }
+                                            font.pixelSize: theme.fontBody }
                                     Label { visible: text.length > 0; text: approvalCard.modelData.notes ? "ملاحظة: " + approvalCard.modelData.notes : ""
-                                            color: theme.textMuted; font.family: "Cairo"; font.pixelSize: 11 }
+                                            color: theme.textMuted; font.family: "Cairo"; font.pixelSize: theme.fontTableHeader }
                                     Item { Layout.fillWidth: true }
                                     ActionButton {
                                         objectName: "returnApprove_" + approvalCard.index
@@ -1655,7 +1655,7 @@ Item {
                         text: reviewsVM.inspectionMessage
                         color: reviewsVM.inspectionMessageIsError ? theme.red : theme.green
                         font.family: "Cairo"
-                        font.pixelSize: 12
+                        font.pixelSize: theme.fontBody
                         horizontalAlignment: Text.AlignRight
                         wrapMode: Text.WordWrap
                     }
@@ -1680,7 +1680,7 @@ Item {
                         text: reviewsVM.inspectionMessage
                         color: reviewsVM.inspectionMessageIsError ? theme.red : theme.green
                         font.family: "Cairo"
-                        font.pixelSize: 12
+                        font.pixelSize: theme.fontBody
                         horizontalAlignment: Text.AlignRight
                         wrapMode: Text.WordWrap
                     }

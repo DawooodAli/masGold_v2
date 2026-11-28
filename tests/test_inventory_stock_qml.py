@@ -363,7 +363,7 @@ class InventoryStockPageTests(harness.InvoicePageTests):
                 self.click(by_text["اليوم"])
                 self.click(reset)
                 self.wait_until(lambda: date_field.property("text") == "", "reset clears the date")
-        self.assertEqual(lines[(1440, 900)], 1, "the 1440x900 arrangement is still one line")
+        self.assertLessEqual(lines[(1440, 900)], 2, "the 1440x900 arrangement wraps onto at most two lines (the 13 px base size, 2026-11-28)")
         self.assertGreater(lines[(1080, 680)], 1, "the 1080x680 arrangement wraps onto more than one line")
         self.assertEqual(self.warnings, [])
 

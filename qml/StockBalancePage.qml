@@ -50,9 +50,9 @@ Item {
 
             ColumnLayout {
                 spacing: 2
-                Txt { text: "📊 بيان المخزون"; color: theme.gold; font.pixelSize: 20; font.bold: true }
+                Txt { text: "📊 بيان المخزون"; color: theme.gold; font.pixelSize: theme.fontPageTitle; font.bold: true }
                 Txt { text: "القطع الموجودة فعلياً بالمخزون حسب العيار والصنف — للعرض فقط"; color: theme.textMuted
-                      font.pixelSize: 12 }
+                      font.pixelSize: theme.fontBody }
             }
             Item { Layout.fillWidth: true }
             Button { text: "↻  تحديث"; font.family: theme.fontFamily; onClicked: if (page.vm) page.vm.refresh() }
@@ -144,7 +144,7 @@ Item {
                             spacing: 4
 
                             Txt { Layout.fillWidth: true; text: panel.modelData.title; color: theme.gold
-                                  font.pixelSize: 16; font.bold: true }
+                                  font.pixelSize: theme.fontSection; font.bold: true }
 
                             RowLayout {           // الصنف | الوزن الصافي | العدد
                                 Layout.fillWidth: true
@@ -195,7 +195,7 @@ Item {
             Layout.alignment: Qt.AlignHCenter
             text: "لا توجد قطع بالمخزون حالياً"
             color: theme.textMuted
-            font.pixelSize: 14
+            font.pixelSize: theme.fontSection
         }
     }
 }

@@ -257,6 +257,34 @@ class SupplierRepository(BaseRepository):
             ) x ORDER BY x.occurred_at DESC, x.id DESC LIMIT %s
             """, (_id(supplier_id), int(limit)))
 
+    def cash_gold_trades(self, supplier_id, limit=200):
+        """Read only (owner 2026-11-28): the cash gold trades made through market custody with this party, newest first - its purchases (054, the party is the
+        VENDOR) and its sales (053, the party is the BUYER). Nothing here is a supplier account movement; the supplier's gold and making positions are untouched."""
+        sid, size = _id(supplier_id), int(limit)
+        buys = self._fetch_all(
+            """
+            SELECT b.entry_id, e.trip_id, e.entry_no, b.buy_date AS trade_date, b.created_at, b.total_price, b.reference
+            FROM market_trip_gold_buys b JOIN market_trip_entries e ON e.id = b.entry_id
+            WHERE b.vendor_party_id = %s ORDER BY b.buy_date DESC, b.entry_id DESC LIMIT %s
+            """, (sid, size))
+        lines = []
+        if buys:
+            marks = ", ".join(["%s"] * len(buys))
+            lines = self._fetch_all(
+                f"""
+                SELECT l.entry_id, l.line_no, k.karat_value, l.weight_grams, l.line_price
+                FROM market_trip_gold_buy_lines l JOIN karats k ON k.id = l.karat_id
+                WHERE l.entry_id IN ({marks}) ORDER BY l.entry_id, l.line_no
+                """, tuple(str(r["entry_id"]) for r in buys))
+        sales = self._fetch_all(
+            """
+            SELECT s.entry_id, e.trip_id, e.entry_no, s.sale_date AS trade_date, s.created_at, s.source_kind, k.karat_value, s.fineness_permille,
+                   s.weight_grams, s.total_price, s.reference
+            FROM market_trip_gold_sales s JOIN market_trip_entries e ON e.id = s.entry_id LEFT JOIN karats k ON k.id = s.karat_id
+            WHERE s.buyer_party_id = %s ORDER BY s.sale_date DESC, s.entry_id DESC LIMIT %s
+            """, (sid, size))
+        return {"buys": buys, "lines": lines, "sales": sales}
+
     def reversed_market_entries(self, entry_ids):
         """The subset of custody entry ids that carry a FULL_REVERSAL correction (one plain read; empty input reads nothing)."""
         ids = sorted({int(i) for i in entry_ids})

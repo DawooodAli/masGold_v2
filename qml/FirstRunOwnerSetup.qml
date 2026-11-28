@@ -13,7 +13,7 @@ ApplicationWindow {
     minimumHeight: 540
     title: "مجوهرات ماس — إعداد حساب المالك"
     font.family: "Cairo"
-    font.pixelSize: 13
+    font.pixelSize: theme.fontBodyStrong
     color: theme.bgPrimary
     Material.theme: Material.Dark
     Material.accent: theme.gold
@@ -67,7 +67,7 @@ ApplicationWindow {
             SetupLabel {
                 Layout.fillWidth: true
                 text: "\u200fإعداد حساب المالك"
-                font.pixelSize: 23
+                font.pixelSize: theme.fontNumber
                 font.bold: true
                 color: theme.gold
             }

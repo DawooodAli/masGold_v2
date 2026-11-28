@@ -148,7 +148,10 @@ class SupplierService:
             fee_ids = [r["source_id"] for r in making if r.get("movement_code") == "BAR_FEE"]          # read INSIDE the transaction: the connection is closed after it
             reversed_fees = repository.reversed_market_entries(fee_ids) if fee_ids and hasattr(repository, "reversed_market_entries") else set()
             holdings = self._holdings_view(connection, actor, supplier_id)
-        detail = {"holdings": holdings, "supplier": {"id": str(supplier["id"]), "code": rules.supplier_code(supplier["id"]),
+            trades = repository.cash_gold_trades(supplier_id) if hasattr(repository, "cash_gold_trades") else {"buys": [], "lines": [], "sales": []}
+            trade_ids = [r["entry_id"] for r in trades["buys"] + trades["sales"]]
+            reversed_trades = repository.reversed_market_entries(trade_ids) if trade_ids and hasattr(repository, "reversed_market_entries") else set()
+        detail = {"holdings": holdings, "cash_trades": self._cash_trades(trades, reversed_trades), "supplier": {"id": str(supplier["id"]), "code": rules.supplier_code(supplier["id"]),
                              "name": supplier["name"], "phone": supplier["phone"] or "",
                              "notes": supplier["notes"] or "", "is_active": bool(supplier["is_active"]),
                              "karat_id": supplier["karat_id"],
@@ -234,6 +237,29 @@ class SupplierService:
                 "can_manage": {MANAGE_HOLDINGS, TRIP_MANAGE} <= set(actor.permissions),
                 "can_settle": {MANAGE_HOLDINGS, "SUPPLIER_GOLD_SETTLE"} <= set(actor.permissions),
                 "can_reverse": {"SUPPLIER_GOLD_SETTLE_REVERSE", "INTERMEDIARY_HOLDING_REVERSE"} <= set(actor.permissions)}
+
+    @staticmethod
+    def _cash_trades(trades, reversed_ids):
+        """Cash gold trades through market custody (read only): one row per purchase / sale with its grams, price, custody reference and reversed state."""
+        by_entry = {}
+        for line in trades["lines"]:
+            by_entry.setdefault(int(line["entry_id"]), []).append({"karat": int(line["karat_value"]), "fineness": None,
+                                                                  "weight": Decimal(str(line["weight_grams"])), "price": Decimal(str(line["line_price"]))})
+        rows = []
+        for r in trades["buys"]:
+            lines = by_entry.get(int(r["entry_id"]), [])
+            rows.append({"kind": "BUY", "entry_id": str(r["entry_id"]), "code": _custody_code(r["trip_id"], r["entry_no"]), "trade_date": r["trade_date"],
+                         "created_at": r["created_at"], "lines": lines, "weight": sum((x["weight"] for x in lines), Decimal("0")),
+                         "total_price": Decimal(str(r["total_price"])), "reference": r["reference"] or "", "reversed": int(r["entry_id"]) in reversed_ids})
+        for r in trades["sales"]:
+            weight = Decimal(str(r["weight_grams"]))
+            line = {"karat": None if r["karat_value"] is None else int(r["karat_value"]), "fineness": None if r["fineness_permille"] is None else Decimal(str(r["fineness_permille"])),
+                    "weight": weight, "price": Decimal(str(r["total_price"]))}
+            rows.append({"kind": "SELL", "entry_id": str(r["entry_id"]), "code": _custody_code(r["trip_id"], r["entry_no"]), "trade_date": r["trade_date"],
+                         "created_at": r["created_at"], "lines": [line], "weight": weight, "total_price": Decimal(str(r["total_price"])),
+                         "reference": r["reference"] or "", "reversed": int(r["entry_id"]) in reversed_ids})
+        rows.sort(key=lambda x: (x["trade_date"], x["created_at"], int(x["entry_id"])), reverse=True)
+        return rows
 
     @staticmethod
     def _making_row(r):

@@ -419,7 +419,7 @@ Item {
             RowLayout {
                 Layout.fillWidth: true
                 layoutDirection: Qt.RightToLeft
-                Txt { text: "📊 التقارير"; color: theme.gold; font.bold: true; font.pixelSize: 20 }
+                Txt { text: "📊 التقارير"; color: theme.gold; font.bold: true; font.pixelSize: theme.fontPageTitle }
                 Item { Layout.fillWidth: true }
                 Btn { objectName: "reportsBack"; text: "←  الإدارة"; onClicked: page.backRequested() }
             }
@@ -558,7 +558,7 @@ Item {
                                 spacing: 2
                                 Txt { Layout.fillWidth: true; text: totalCard.modelData.label; color: theme.textSecondary; font.pixelSize: theme.fontBodyStrong; wrapMode: Text.WordWrap; elide: Text.ElideNone }
                                 Txt { objectName: "reportTotalValue_" + totalCard.modelData.order; Layout.fillWidth: true; text: page.cardValue(totalCard.modelData.value)
-                                      color: totalCard.modelData.karat ? page.karatColor(totalCard.modelData.karat) : totalCard.modelData.tone ? page.toneColor(totalCard.modelData.tone) : theme.gold; font.bold: true; font.pixelSize: 20 }
+                                      color: totalCard.modelData.karat ? page.karatColor(totalCard.modelData.karat) : totalCard.modelData.tone ? page.toneColor(totalCard.modelData.tone) : theme.gold; font.bold: true; font.pixelSize: theme.fontPageTitle }
                                 Txt { Layout.fillWidth: true; visible: totalCard.modelData.note !== ""; text: totalCard.modelData.note; color: theme.textMuted; font.pixelSize: theme.fontBody; wrapMode: Text.WordWrap; elide: Text.ElideNone }
                             }
                         }

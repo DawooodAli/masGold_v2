@@ -272,7 +272,7 @@ Item {
         font.pixelSize: theme.fontBodyStrong
         font.bold: on
         implicitHeight: 42
-        implicitWidth: Math.max(150, contentItem.implicitWidth + 44)
+        implicitWidth: Math.max(124, contentItem.implicitWidth + 28)
         Layout.fillHeight: true
         topInset: 0
         bottomInset: 0
@@ -804,6 +804,8 @@ Item {
                                             SegTab { objectName: "tabInvoices"; text: "نظرة عامة"; on: page.tab === 0; onClicked: page.tab = 0 }
                                             SegTab { objectName: "tabGold"; visible: page.goldTabVisible; text: "سجل الذهب"; on: page.tab === 1; onClicked: page.tab = 1 }
                                             SegTab { objectName: "tabMaking"; visible: page.detail.hasAccount !== false; text: "سجل المصنعيات"; on: page.tab === 2; onClicked: page.tab = 2 }
+                                            SegTab { objectName: "tabCash"; text: "ذهب نقدي" + ((page.detail.cashTradeCount || 0) > 0 ? " (" + page.detail.cashTradeCount + ")" : "")
+                                                     on: page.tab === 3; onClicked: page.tab = 3 }
                                         }
                                         Item { Layout.fillWidth: true }
                                     }
@@ -812,7 +814,8 @@ Item {
                                 Item {
                                     Layout.fillWidth: true
                                     Layout.preferredHeight: page.tab === 0 ? (page.detail.hasAccount === false ? overviewHolding.implicitHeight : overviewColumn.implicitHeight) + 20
-                                                          : page.tab === 1 ? Math.max(70, goldTab.implicitHeight + 20) : Math.max(70, makingList.contentHeight + 20)
+                                                          : page.tab === 1 ? Math.max(70, goldTab.implicitHeight + 20)
+                                                          : page.tab === 3 ? Math.max(70, cashList.contentHeight + 20) : Math.max(70, makingList.contentHeight + 20)
 
                                     // ---- overview: purchase invoices
                                     ColumnLayout {
@@ -1571,6 +1574,58 @@ Item {
                                         }
                                         Txt { anchors.horizontalCenter: parent.horizontalCenter; y: 20; visible: makingList.count === 0; text: "لا توجد حركات مصنعيات"
                                               color: theme.textMuted }
+                                    }
+
+                                    // ---- cash gold trades through market custody (owner 2026-11-28): read only, NOT a supplier account movement
+                                    ListView {
+                                        id: cashList
+                                        objectName: "supplierCashTrades"
+                                        visible: page.tab === 3
+                                        anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
+                                        anchors.margins: 10
+                                        height: contentHeight
+                                        interactive: false
+                                        spacing: 5
+                                        model: page.detail.cashTrades || []
+                                        header: Txt { objectName: "cashTradesNote"; width: cashList.width; bottomPadding: 6
+                                                      text: "عمليات شراء وبيع الذهب النقدي مع هذا المورد من عهدة السوق. للعرض فقط: لا تغيّر رصيد الذهب ولا المصنعيات في حسابه."
+                                                      color: theme.textMuted; font.pixelSize: theme.fontTableHeader; wrapMode: Text.WordWrap; elide: Text.ElideNone }
+                                        delegate: Rectangle {
+                                            width: cashList.width
+                                            height: Math.max(50, cashTradeRow.implicitHeight + 14)
+                                            radius: theme.radiusSmall
+                                            color: theme.panel
+                                            border.color: theme.border
+                                            RowLayout {
+                                                id: cashTradeRow
+                                                anchors.left: parent.left; anchors.right: parent.right
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                anchors.leftMargin: 12; anchors.rightMargin: 14
+                                                layoutDirection: Qt.RightToLeft
+                                                spacing: 12
+                                                ColumnLayout {
+                                                    Layout.fillWidth: true
+                                                    spacing: 2
+                                                    Txt { Layout.fillWidth: true; text: modelData.kindText; font.bold: true
+                                                          color: modelData.kind === "BUY" ? theme.priceBuy : theme.priceSell; wrapMode: Text.WordWrap; elide: Text.ElideNone }
+                                                    Txt { objectName: "cashTradeInfo"; Layout.fillWidth: true
+                                                          text: modelData.date + "  •  " + page.ltr(modelData.code) + (modelData.reference !== "" ? "  •  " + modelData.reference : "")
+                                                          color: theme.textMuted; font.pixelSize: theme.fontTableHeader; wrapMode: Text.WordWrap; elide: Text.ElideNone }
+                                                    Txt { objectName: "cashTradeDetail"; Layout.fillWidth: true; text: modelData.detail; color: theme.textSecondary
+                                                          font.pixelSize: theme.fontTableHeader; wrapMode: Text.WordWrap; elide: Text.ElideNone }
+                                                    Txt { objectName: "cashTradeState"; Layout.fillWidth: true; visible: modelData.state !== ""
+                                                          text: modelData.state; color: theme.amber; font.pixelSize: theme.fontTableHeader; wrapMode: Text.WordWrap; elide: Text.ElideNone }
+                                                }
+                                                ColumnLayout {
+                                                    Layout.preferredWidth: 150
+                                                    spacing: 2
+                                                    Txt { objectName: "cashTradeWeight"; Layout.fillWidth: true; text: modelData.weight; font.bold: true; wrapMode: Text.WordWrap; elide: Text.ElideNone }
+                                                    Txt { objectName: "cashTradeTotal"; Layout.fillWidth: true; text: modelData.total; color: theme.textSecondary; wrapMode: Text.WordWrap; elide: Text.ElideNone }
+                                                }
+                                            }
+                                        }
+                                        Txt { objectName: "cashTradesEmpty"; anchors.horizontalCenter: parent.horizontalCenter; y: 60; visible: cashList.count === 0
+                                              text: "لا توجد مشتريات أو مبيعات ذهب نقدي مع هذا المورد"; color: theme.textMuted }
                                     }
                                 }
                             }
@@ -3862,7 +3917,7 @@ Item {
                             }
                             Field {
                                 Layout.fillWidth: true
-                                placeholderText: "وصف المجموعة (اختياري)"
+                                placeholderText: "وصف (اختياري)"
                                 text: model.description
                                 onTextEdited: groupModel.setProperty(index, "description", text)
                             }

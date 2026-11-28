@@ -319,14 +319,14 @@ Item {
     component FieldLabel: Label {
         color: theme.textMuted
         font.family: "Cairo"
-        font.pixelSize: 12
+        font.pixelSize: theme.fontBody
         horizontalAlignment: Text.AlignRight
     }
 
     component Value: Label {
         color: theme.textPrimary
         font.family: "Cairo"
-        font.pixelSize: 14
+        font.pixelSize: theme.fontSection
         font.bold: true
     }
 
@@ -337,7 +337,7 @@ Item {
         color: theme.textPrimary
         placeholderTextColor: theme.textDisabled
         font.family: "Cairo"
-        font.pixelSize: 13
+        font.pixelSize: theme.fontBodyStrong
         horizontalAlignment: TextInput.AlignRight
         inputMethodHints: Qt.ImhFormattedNumbersOnly
         selectByMouse: true
@@ -353,7 +353,7 @@ Item {
         color: theme.textPrimary
         placeholderTextColor: theme.textDisabled
         font.family: "Cairo"
-        font.pixelSize: 13
+        font.pixelSize: theme.fontBodyStrong
         horizontalAlignment: TextInput.AlignRight
         selectByMouse: true
     }
@@ -384,7 +384,7 @@ Item {
         property bool checkedLook: false
         property color checkedColor: theme.gold
         font.family: "Cairo"
-        font.pixelSize: 12
+        font.pixelSize: theme.fontBody
         focusPolicy: Qt.TabFocus
         leftPadding: 8
         rightPadding: 8
@@ -410,7 +410,7 @@ Item {
         id: removeButton
         text: "حذف"
         font.family: "Cairo"
-        font.pixelSize: 11
+        font.pixelSize: theme.fontTableHeader
         implicitHeight: 24
         focusPolicy: Qt.NoFocus
         contentItem: Label {
@@ -427,7 +427,7 @@ Item {
         Layout.preferredWidth: 1
         color: theme.textPrimary
         font.family: "Cairo"
-        font.pixelSize: 15
+        font.pixelSize: theme.fontSection
         horizontalAlignment: Text.AlignRight
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideLeft
@@ -436,7 +436,7 @@ Item {
     component HeadCell: Cell {
         // A distinct gold header band so the two tables read at a glance.
         color: theme.gold
-        font.pixelSize: 14
+        font.pixelSize: theme.fontSection
         font.bold: true
         background: Rectangle {
             color: theme.bgTertiary
@@ -458,7 +458,7 @@ Item {
         property string placeholder: ""
         Layout.preferredHeight: 30
         font.family: "Cairo"
-        font.pixelSize: 12
+        font.pixelSize: theme.fontBody
         textRole: "name"
         valueRole: "id"
         displayText: currentIndex < 0 ? placeholder : currentText
@@ -491,7 +491,7 @@ Item {
                     text: weights.title + " " + modelData + "K: " + parent.value + (parent.value === "—" ? "" : " جرام")
                     color: parent.value === "—" ? theme.textDisabled : weights.accent
                     font.family: "Cairo"
-                    font.pixelSize: 12
+                    font.pixelSize: theme.fontBody
                     font.bold: parent.value !== "—"
                 }
             }
@@ -535,7 +535,7 @@ Item {
                     Layout.preferredWidth: invoicePage.compact ? 104 : 140
                     Layout.preferredHeight: 32
                     font.family: "Cairo"
-                    font.pixelSize: 12
+                    font.pixelSize: theme.fontBody
                     model: invoiceVM.salespeople
                     textRole: "name"
                     valueRole: "employeeId"
@@ -608,7 +608,7 @@ Item {
                         text: invoiceVM.customerInfo.accountText
                         color: invoiceVM.customerInfo.state === "NEW" ? theme.blue : theme.textPrimary
                         font.family: "Cairo"
-                        font.pixelSize: invoiceVM.customerInfo.state === "NEW" ? 11 : 13
+                        font.pixelSize: invoiceVM.customerInfo.state === "NEW" ? theme.fontTableHeader : theme.fontBodyStrong
                         font.bold: true
                     }
                     Label {
@@ -617,7 +617,7 @@ Item {
                               ? "يوجد عميل بنفس الرقم: " + invoiceVM.customerInfo.sameMobile : "")
                         color: invoiceVM.customerInfo.sameMobile ? theme.statusWarning : theme.textMuted
                         font.family: "Cairo"
-                        font.pixelSize: 10
+                        font.pixelSize: theme.fontCaption
                     }
                 }
                 Rectangle {
@@ -634,7 +634,7 @@ Item {
                         text: "⚠️ " + (invoiceVM.customerInfo.warnings || []).join(" • ")
                         color: theme.statusWarning
                         font.family: "Cairo"
-                        font.pixelSize: 10
+                        font.pixelSize: theme.fontCaption
                         font.bold: true
                     }
                 }
@@ -653,7 +653,7 @@ Item {
                         text: "⚠️ تنبيه: سبق شطب رصيد لهذا العميل."
                         color: theme.statusWarning
                         font.family: "Cairo"
-                        font.pixelSize: 10
+                        font.pixelSize: theme.fontCaption
                         font.bold: true
                     }
                 }
@@ -670,7 +670,7 @@ Item {
                     text: invoiceVM.priceStale ? invoiceVM.priceStatusText : ""
                     color: theme.statusWarning
                     font.family: "Cairo"
-                    font.pixelSize: 11
+                    font.pixelSize: theme.fontTableHeader
                     font.bold: true
                 }
             }
@@ -686,7 +686,7 @@ Item {
                                                         : invoiceVM.previewError
             color: theme.statusWarning
             font.family: "Cairo"
-            font.pixelSize: 12
+            font.pixelSize: theme.fontBody
             horizontalAlignment: Text.AlignRight
             elide: Text.ElideLeft
         }
@@ -712,7 +712,7 @@ Item {
                     text: "تم حفظ الفاتورة رقم " + (invoiceVM.success.invoiceNumber || "")
                     color: theme.green
                     font.family: "Cairo"
-                    font.pixelSize: 13
+                    font.pixelSize: theme.fontBodyStrong
                     font.bold: true
                 }
                 Label {
@@ -721,7 +721,7 @@ Item {
                            invoiceVM.success.notes || ""].filter(function(v) { return v.length > 0 }).join(" • ")
                     color: theme.textSecondary
                     font.family: "Cairo"
-                    font.pixelSize: 12
+                    font.pixelSize: theme.fontBody
                     horizontalAlignment: Text.AlignRight
                     elide: Text.ElideLeft
                 }
@@ -762,7 +762,7 @@ Item {
                     text: invoiceVM.printStatusText
                     color: invoiceVM.printFailed ? theme.statusWarning : theme.textSecondary
                     font.family: "Cairo"
-                    font.pixelSize: 12
+                    font.pixelSize: theme.fontBody
                     horizontalAlignment: Text.AlignRight
                     elide: Text.ElideLeft
                 }
@@ -775,7 +775,7 @@ Item {
                     bottomInset: 0
                     topPadding: 0
                     bottomPadding: 0
-                    font.pixelSize: 11
+                    font.pixelSize: theme.fontTableHeader
                     text: "إعادة المحاولة"
                     onClicked: invoiceVM.retryPrint()
                 }
@@ -807,7 +807,7 @@ Item {
                     text: invoiceVM.errorMessage
                     color: theme.red
                     font.family: "Cairo"
-                    font.pixelSize: 12
+                    font.pixelSize: theme.fontBody
                     horizontalAlignment: Text.AlignRight
                     elide: Text.ElideLeft
                 }
@@ -869,7 +869,7 @@ Item {
                                 text: "الباركود"
                                 color: theme.priceSell
                                 font.family: "Cairo"
-                                font.pixelSize: 13
+                                font.pixelSize: theme.fontBodyStrong
                                 font.bold: true
                             }
                             BarcodeField {
@@ -885,7 +885,7 @@ Item {
                                 color: theme.textPrimary
                                 placeholderTextColor: theme.textMuted
                                 font.family: "Cairo"
-                                font.pixelSize: 16
+                                font.pixelSize: theme.fontSection
                                 horizontalAlignment: TextInput.AlignRight
                                 selectByMouse: true
                                 onAccepted: invoicePage.barcodeEnter()
@@ -1017,7 +1017,7 @@ Item {
                                                 text: model.itemName
                                                 color: theme.textPrimary
                                                 font.family: "Cairo"
-                                                font.pixelSize: 13
+                                                font.pixelSize: theme.fontBodyStrong
                                                 font.bold: true
                                                 horizontalAlignment: Text.AlignRight
                                                 elide: Text.ElideLeft
@@ -1036,7 +1036,7 @@ Item {
                                                     text: model.tag
                                                     color: model.kind === "UNIDENTIFIED" ? theme.amber : theme.priceBuy
                                                     font.family: "Cairo"
-                                                    font.pixelSize: 10
+                                                    font.pixelSize: theme.fontCaption
                                                 }
                                             }
                                         }
@@ -1045,7 +1045,7 @@ Item {
                                             Layout.minimumWidth: invoicePage.saleColumnMin[1]
                                             text: model.barcode || "—"
                                             color: theme.textMuted
-                                            font.pixelSize: 11
+                                            font.pixelSize: theme.fontTableHeader
                                             elide: Text.ElideRight
                                         }
                                         Cell { Layout.preferredWidth: 1; Layout.minimumWidth: invoicePage.saleColumnMin[2]; text: model.karat; color: theme.balanceKaratColor(model.karat); font.bold: true }
@@ -1064,7 +1064,7 @@ Item {
                                             Layout.minimumWidth: invoicePage.saleColumnMin[6]
                                             text: model.notes
                                             color: theme.textSecondary
-                                            font.pixelSize: 12
+                                            font.pixelSize: theme.fontBody
                                             ToolTip.visible: notesHover.hovered && truncated
                                             ToolTip.text: model.notes
                                             HoverHandler { id: notesHover }
@@ -1083,7 +1083,7 @@ Item {
                                     text: "امسح الباركود — أو F3 بحث • F5 يدوي • F7 من الكسر"
                                     color: theme.textDisabled
                                     font.family: "Cairo"
-                                    font.pixelSize: 12
+                                    font.pixelSize: theme.fontBody
                                 }
                             }
 
@@ -1282,7 +1282,7 @@ Item {
                                 text: invoiceVM.searchPath
                                 color: theme.gold
                                 font.family: "Cairo"
-                                font.pixelSize: 11
+                                font.pixelSize: theme.fontTableHeader
                                 font.bold: true
                                 horizontalAlignment: Text.AlignLeft
                                 elide: Text.ElideRight
@@ -1296,7 +1296,7 @@ Item {
                             text: invoiceVM.searchBusy ? "جارٍ البحث…" : invoiceVM.searchMessage
                             color: theme.textMuted
                             font.family: "Cairo"
-                            font.pixelSize: 11
+                            font.pixelSize: theme.fontTableHeader
                             horizontalAlignment: Text.AlignRight
                             elide: Text.ElideLeft
                         }
@@ -1357,11 +1357,11 @@ Item {
                                     anchors.rightMargin: 8
                                     layoutDirection: Qt.RightToLeft
                                     spacing: 8
-                                    Cell { Layout.preferredWidth: 3; text: modelData.itemName; font.pixelSize: 13; font.bold: true }
-                                    Cell { Layout.preferredWidth: 2; text: modelData.weightText; font.pixelSize: 13; font.bold: true; color: theme.goldBright }
+                                    Cell { Layout.preferredWidth: 3; text: modelData.itemName; font.pixelSize: theme.fontBodyStrong; font.bold: true }
+                                    Cell { Layout.preferredWidth: 2; text: modelData.weightText; font.pixelSize: theme.fontBodyStrong; font.bold: true; color: theme.goldBright }
                                     Cell { Layout.preferredWidth: 2; text: modelData.karatText }
-                                    Cell { Layout.preferredWidth: 4; text: modelData.detailText; color: theme.textSecondary; font.pixelSize: 12 }
-                                    Cell { Layout.preferredWidth: 2; text: modelData.barcodeText; color: theme.textMuted; font.pixelSize: 11 }
+                                    Cell { Layout.preferredWidth: 4; text: modelData.detailText; color: theme.textSecondary; font.pixelSize: theme.fontBody }
+                                    Cell { Layout.preferredWidth: 2; text: modelData.barcodeText; color: theme.textMuted; font.pixelSize: theme.fontTableHeader }
                                 }
                             }
                         }
@@ -1433,7 +1433,7 @@ Item {
                                 text: "إدخال يدوي — القطعة تُسجل للمراجعة"
                                 color: theme.amber
                                 font.family: "Cairo"
-                                font.pixelSize: 13
+                                font.pixelSize: theme.fontBodyStrong
                                 font.bold: true
                             }
                             Item { Layout.fillWidth: true }
@@ -1446,7 +1446,7 @@ Item {
                             wrapMode: Text.WordWrap
                             color: theme.textMuted
                             font.family: "Cairo"
-                            font.pixelSize: 11
+                            font.pixelSize: theme.fontTableHeader
                             horizontalAlignment: Text.AlignRight
                         }
                         RowLayout {
@@ -1508,7 +1508,7 @@ Item {
                             TextInputField { id: manualNotes; objectName: "manualNotes"; Layout.fillWidth: true; placeholderText: text.length > 0 ? "" : manualPanel.reason === "OTHER" ? "اكتب السبب (مطلوب)" : "وصف / ملاحظات (اختياري)"; onAccepted: manualPanel.add() }
                             PrimaryButton { objectName: "manualAdd"; Layout.preferredWidth: 90; text: "إضافة"; onClicked: manualPanel.add() }
                         }
-                        Label { id: manualError; objectName: "manualError"; Layout.fillWidth: true; visible: text.length > 0; color: theme.statusWarning; font.family: "Cairo"; font.pixelSize: 11; horizontalAlignment: Text.AlignRight }
+                        Label { id: manualError; objectName: "manualError"; Layout.fillWidth: true; visible: text.length > 0; color: theme.statusWarning; font.family: "Cairo"; font.pixelSize: theme.fontTableHeader; horizontalAlignment: Text.AlignRight }
                     }
                 }
 
@@ -1559,7 +1559,7 @@ Item {
                                 text: stockPanel.rafayea ? "بيع رفايع — يُخصم الوزن من رصيد الرفايع" : "بيع من الكسر — يُخصم الوزن من رصيد الكسر"
                                 color: theme.priceBuy
                                 font.family: "Cairo"
-                                font.pixelSize: 13
+                                font.pixelSize: theme.fontBodyStrong
                                 font.bold: true
                             }
                             Item { Layout.fillWidth: true }
@@ -1601,7 +1601,7 @@ Item {
                                 }
                                 color: theme.priceBuy
                                 font.family: "Cairo"
-                                font.pixelSize: 12
+                                font.pixelSize: theme.fontBody
                                 font.bold: true
                             }
                             Item { Layout.fillWidth: true }
@@ -1620,7 +1620,7 @@ Item {
                             }
                             color: theme.amber
                             font.family: "Cairo"
-                            font.pixelSize: 12
+                            font.pixelSize: theme.fontBody
                             horizontalAlignment: Text.AlignRight
                             wrapMode: Text.WordWrap
                         }
@@ -1653,7 +1653,7 @@ Item {
                             TextInputField { id: stockDescription; objectName: "stockDescription"; Layout.fillWidth: true; placeholderText: text.length > 0 ? "" : (stockPanel.rafayea ? "النوع (إجباري): قفل، دلاية..." : "مثال: دبلة سادة"); onAccepted: stockPanel.add() }
                             PrimaryButton { objectName: "stockAdd"; Layout.preferredWidth: 90; text: "إضافة"; onClicked: stockPanel.add() }
                         }
-                        Label { id: stockError; objectName: "stockError"; Layout.fillWidth: true; visible: text.length > 0; color: theme.statusWarning; font.family: "Cairo"; font.pixelSize: 11; horizontalAlignment: Text.AlignRight }
+                        Label { id: stockError; objectName: "stockError"; Layout.fillWidth: true; visible: text.length > 0; color: theme.statusWarning; font.family: "Cairo"; font.pixelSize: theme.fontTableHeader; horizontalAlignment: Text.AlignRight }
                     }
                 }
             }
@@ -1687,7 +1687,7 @@ Item {
                                 text: "كسر F6"
                                 color: theme.priceBuy
                                 font.family: "Cairo"
-                                font.pixelSize: 13
+                                font.pixelSize: theme.fontBodyStrong
                                 font.bold: true
                                 Layout.leftMargin: 4
                             }
@@ -1709,7 +1709,7 @@ Item {
                                 Layout.preferredWidth: oldGoldPanel.tight ? 78 : 92
                                 Layout.preferredHeight: 32
                                 font.family: "Cairo"
-                                font.pixelSize: 12
+                                font.pixelSize: theme.fontBody
                                 model: [{"code": "", "text": "متنوع"}, {"code": "POUND", "text": "جنيهات"}, {"code": "BAR", "text": "سبائك"}]
                                 textRole: "text"
                                 // follows the view model (another karat chip puts it back on «متنوع»)
@@ -1722,7 +1722,7 @@ Item {
                                 visible: invoiceVM.scrapKind !== ""
                                 Layout.preferredWidth: oldGoldPanel.tight ? 54 : 84
                                 Layout.preferredHeight: 40
-                                font.pixelSize: 15
+                                font.pixelSize: theme.fontSection
                                 placeholderText: "كاش باك/جرام"
                                 text: invoiceVM.scrapCashback            // starts at the default (System Settings) and again after every added line
                                 onTextEdited: invoiceVM.setScrapCashback(text)
@@ -1736,7 +1736,7 @@ Item {
                                 // The same height and text size as the barcode field: this is the
                                 // other field the salesman types into, and it must read the same.
                                 Layout.preferredHeight: 40
-                                font.pixelSize: 16
+                                font.pixelSize: theme.fontSection
                                 placeholderText: text.length > 0 ? ""
                                                  : (invoiceVM.oldGoldKaratId < 0 ? (oldGoldPanel.tight ? "العيار" : "العيار أولاً")
                                                                                   : (oldGoldPanel.tight ? "الوزن" : "الوزن ثم Enter"))
@@ -1846,7 +1846,7 @@ Item {
                                     text: "لا يوجد كسر"
                                     color: theme.textDisabled
                                     font.family: "Cairo"
-                                    font.pixelSize: 12
+                                    font.pixelSize: theme.fontBody
                                 }
                             }
 
@@ -1918,7 +1918,7 @@ Item {
                             }
                             color: theme.red
                             font.family: "Cairo"
-                            font.pixelSize: 15
+                            font.pixelSize: theme.fontSection
                             font.bold: true
                             elide: Text.ElideRight
                             horizontalAlignment: Text.AlignRight
@@ -1946,9 +1946,9 @@ Item {
                             layoutDirection: Qt.RightToLeft
                             spacing: 6
                             FieldLabel { text: invoicePage.compact ? "ذهب الجديد" : "قيمة ذهب الجديد" }
-                            Value { objectName: "summaryGoldValue"; text: invoiceVM.summary.goldValue || "—"; color: theme.textSecondary; font.pixelSize: 15 }
+                            Value { objectName: "summaryGoldValue"; text: invoiceVM.summary.goldValue || "—"; color: theme.textSecondary; font.pixelSize: theme.fontSection }
                             FieldLabel { text: invoicePage.compact ? "سعر البيع" : "سعر البيع الفعلي" }
-                            Value { objectName: "summaryEffectiveSale"; text: invoiceVM.summary.effectiveSale || "—"; color: theme.textSecondary; font.pixelSize: 15 }
+                            Value { objectName: "summaryEffectiveSale"; text: invoiceVM.summary.effectiveSale || "—"; color: theme.textSecondary; font.pixelSize: theme.fontSection }
                             // The one making figure the salesman needs: average per gram.
                             Rectangle {
                                 Layout.preferredHeight: 30
@@ -1966,7 +1966,7 @@ Item {
                                         objectName: "summaryAverageMaking"
                                         text: invoiceVM.summary.averageMaking || "—"
                                         color: theme.goldBright
-                                        font.pixelSize: 19
+                                        font.pixelSize: theme.fontPageTitle
                                     }
                                 }
                             }
@@ -2010,7 +2010,7 @@ Item {
                                 text: invoiceVM.summary.makingNotice
                                 color: invoiceVM.summary.makingStatus === "OUT_OF_RANGE" ? theme.statusWarning : theme.textMuted
                                 font.family: "Cairo"
-                                font.pixelSize: 14
+                                font.pixelSize: theme.fontSection
                                 font.bold: invoiceVM.summary.makingStatus === "OUT_OF_RANGE"
                             }
                         }
@@ -2032,7 +2032,7 @@ Item {
                                 text: "⚠ " + invoiceVM.settlementWarning
                                 color: theme.statusWarning
                                 font.family: "Cairo"
-                                font.pixelSize: 13
+                                font.pixelSize: theme.fontBodyStrong
                                 font.bold: true
                             }
                             FieldLabel { text: "خصم %"; visible: invoiceVM.discountedOldGoldCount > 0 }
@@ -2046,7 +2046,7 @@ Item {
                                 leftPadding: 6
                                 rightPadding: 6
                                 placeholderText: ""
-                                font.pixelSize: 15
+                                font.pixelSize: theme.fontSection
                                 color: invoiceVM.summary.discountChanged ? theme.amber : theme.textPrimary
                                 text: invoiceVM.oldGoldDiscountPercent
                                 // Validated only when committed (Enter, focus lost, before save); an invalid
@@ -2065,7 +2065,7 @@ Item {
                                 text: invoiceVM.discountWarning
                                 color: theme.statusWarning
                                 font.family: "Cairo"
-                                font.pixelSize: 14
+                                font.pixelSize: theme.fontSection
                             }
                             FieldLabel { text: invoicePage.compact ? "الصافي" : "صافي الكسر" }
                             Value { objectName: "summaryOldGold"; text: invoiceVM.summary.oldGoldTotal || "—"; color: theme.priceBuy }
@@ -2075,7 +2075,7 @@ Item {
                                 text: invoicePage.compact ? "مُعدّل" : "خصم مُعدّل"
                                 color: theme.amber
                                 font.family: "Cairo"
-                                font.pixelSize: 14
+                                font.pixelSize: theme.fontSection
                             }
                         }
                     }
@@ -2106,7 +2106,7 @@ Item {
                                     text: invoiceVM.remainingText
                                     color: theme.amber
                                     font.family: "Cairo"
-                                    font.pixelSize: 15
+                                    font.pixelSize: theme.fontSection
                                     font.bold: true
                                 }
                                 Label {
@@ -2115,7 +2115,7 @@ Item {
                                     text: invoiceVM.totalRoundedNote
                                     color: theme.amber
                                     font.family: "Cairo"
-                                    font.pixelSize: 14
+                                    font.pixelSize: theme.fontSection
                                 }
                                 Label {
                                     objectName: "paymentWarning"
@@ -2128,7 +2128,7 @@ Item {
                                     text: invoiceVM.paymentWarning
                                     color: theme.red
                                     font.family: "Cairo"
-                                    font.pixelSize: 14
+                                    font.pixelSize: theme.fontSection
                                     elide: Text.ElideLeft
                                     horizontalAlignment: Text.AlignRight
                                 }
@@ -2160,7 +2160,7 @@ Item {
                                         text: invoiceVM.paymentLabel
                                         color: invoiceVM.paymentDirection === "OUT" ? theme.priceBuy : theme.priceSell
                                         font.family: "Cairo"
-                                        font.pixelSize: 14
+                                        font.pixelSize: theme.fontSection
                                         elide: Text.ElideLeft
                                         font.bold: true
                                     }
@@ -2169,7 +2169,7 @@ Item {
                                         Layout.preferredHeight: 38
                                         visible: legRow.legIndex === 0 && invoiceVM.directionChoosable
                                         text: "المستلم من العميل"
-                                        font.pixelSize: 13
+                                        font.pixelSize: theme.fontBodyStrong
                                         checkedLook: invoiceVM.paymentDirection === "IN"
                                         onClicked: invoiceVM.setPaymentDirection("IN")
                                     }
@@ -2178,7 +2178,7 @@ Item {
                                         Layout.preferredHeight: 38
                                         visible: legRow.legIndex === 0 && invoiceVM.directionChoosable
                                         text: "المدفوع للعميل"
-                                        font.pixelSize: 13
+                                        font.pixelSize: theme.fontBodyStrong
                                         checkedLook: invoiceVM.paymentDirection === "OUT"
                                         checkedColor: theme.priceBuy
                                         onClicked: invoiceVM.setPaymentDirection("OUT")
@@ -2205,7 +2205,7 @@ Item {
                                             width: methodCombo.popup.width
                                             text: modelData.available ? modelData.text : modelData.text + " • غير مفعّل"
                                             font.family: "Cairo"
-                                            font.pixelSize: 15
+                                            font.pixelSize: theme.fontSection
                                             opacity: modelData.available ? 1 : 0.55
                                             highlighted: methodCombo.highlightedIndex === index
                                         }
@@ -2244,7 +2244,7 @@ Item {
                                         text: legRow.unavailableText
                                         color: theme.statusWarning
                                         font.family: "Cairo"
-                                        font.pixelSize: 14
+                                        font.pixelSize: theme.fontSection
                                         elide: Text.ElideLeft
                                     }
                                     AmountField {
@@ -2257,7 +2257,7 @@ Item {
                                         Layout.preferredWidth: invoicePage.compact ? 118 : 168
                                         placeholderText: ""
                                         font.bold: true
-                                        font.pixelSize: 14
+                                        font.pixelSize: theme.fontSection
                                         text: legRow.amount
                                         // Every keystroke recalculates at once (remaining, على العميل, Save). A value
                                         // that would exceed إجمالي الفاتورة is refused; when editing ends the field
@@ -2290,7 +2290,7 @@ Item {
                                         // Only when a full amount exists (old gold only); never a dead button.
                                         visible: legRow.legIndex === 0 && invoiceVM.fullAmountAvailable
                                         text: "كامل F8"
-                                        font.pixelSize: 12
+                                        font.pixelSize: theme.fontBody
                                         enabled: invoiceVM.fullAmountAvailable
                                         onClicked: { invoiceVM.payFullAmount(); legAmount.forceActiveFocus() }
                                     }
@@ -2300,7 +2300,7 @@ Item {
                                         visible: legRow.legIndex === legRepeater.count - 1 && legRepeater.count < 3
                                         enabled: invoiceVM.canAddPayment
                                         text: invoiceVM.totalMode ? "+ إضافة" : "+ طريقة"
-                                        font.pixelSize: 13
+                                        font.pixelSize: theme.fontBodyStrong
                                         onClicked: {
                                             // Adding a leg rebuilds these rows (this button included): keep the page,
                                             // then focus the NEW leg's method once the rows exist.
@@ -2345,7 +2345,7 @@ Item {
                             text: "حساب العميل — مديونية أو رصيد على الحساب، وليس مبلغًا مدفوعًا"
                             color: theme.accountReceivable
                             font.family: "Cairo"
-                            font.pixelSize: 12
+                            font.pixelSize: theme.fontBody
                             font.bold: true
                         }
                         RowLayout {
@@ -2361,12 +2361,12 @@ Item {
                             spacing: 8
                             // حساب العميل: a separate ledger entry with its own direction; it never changes
                             // the sale price, the making or the money above.
-                            FieldLabel { text: "حساب العميل"; color: theme.textPrimary; font.bold: true; font.pixelSize: 12 }
+                            FieldLabel { text: "حساب العميل"; color: theme.textPrimary; font.bold: true; font.pixelSize: theme.fontBody }
                             SmallButton {
                                 objectName: "accountCustomerOwes"
                                 Layout.preferredHeight: 36
                                 text: "على العميل"
-                                font.pixelSize: 12
+                                font.pixelSize: theme.fontBody
                                 // The account part follows the money direction: only one side is offered.
                                 enabled: invoiceVM.accountDirection === "CUSTOMER_OWES"
                                 checkedLook: enabled
@@ -2377,13 +2377,13 @@ Item {
                                 objectName: "accountShopOwes"
                                 Layout.preferredHeight: 36
                                 text: "للعميل"
-                                font.pixelSize: 12
+                                font.pixelSize: theme.fontBody
                                 enabled: invoiceVM.accountDirection === "SHOP_OWES"
                                 checkedLook: enabled
                                 checkedColor: theme.accountPayable
                                 onClicked: invoiceVM.setAccountDirection("SHOP_OWES")
                             }
-                            FieldLabel { text: "المبلغ"; font.pixelSize: 12 }
+                            FieldLabel { text: "المبلغ"; font.pixelSize: theme.fontBody }
                             AmountField {
                                 id: accountField
                                 Layout.preferredHeight: 38
@@ -2393,7 +2393,7 @@ Item {
                                 validator: RegularExpressionValidator { regularExpression: /^[0-9]{0,12}$/ }   // whole pounds only
                                 Layout.preferredWidth: invoicePage.compact ? 104 : 130
                                 placeholderText: ""
-                                font.pixelSize: 14
+                                font.pixelSize: theme.fontSection
                                 text: invoiceVM.accountAmount
                                 // على العميل = total − real payments, recalculated automatically (owner rule).
                                 readOnly: invoiceVM.accountAutomatic
@@ -2413,7 +2413,7 @@ Item {
                                 text: invoiceVM.requiredNowText
                                 color: theme.amber
                                 font.family: "Cairo"
-                                font.pixelSize: 12
+                                font.pixelSize: theme.fontBody
                                 font.bold: true
                                 elide: Text.ElideLeft
                             }
@@ -2424,7 +2424,7 @@ Item {
                                 text: invoiceVM.accountEffectText
                                 color: moneyColumn.tone
                                 font.family: "Cairo"
-                                font.pixelSize: 12
+                                font.pixelSize: theme.fontBody
                                 elide: Text.ElideLeft
                             }
                             Label {
@@ -2433,7 +2433,7 @@ Item {
                                 Layout.fillWidth: true
                                 color: theme.amber
                                 font.family: "Cairo"
-                                font.pixelSize: 13
+                                font.pixelSize: theme.fontBodyStrong
                                 font.bold: true
                                 elide: Text.ElideLeft
                             }
@@ -2444,7 +2444,7 @@ Item {
                                 text: invoiceVM.summary.differenceAmount
                                 color: theme.amber
                                 font.family: "Cairo"
-                                font.pixelSize: 15
+                                font.pixelSize: theme.fontSection
                                 font.bold: true
                             }
                             SmallButton {
@@ -2481,7 +2481,7 @@ Item {
                                 text: invoiceVM.approverText
                                 color: invoiceVM.approverOk ? theme.green : theme.red
                                 font.family: "Cairo"
-                                font.pixelSize: 12
+                                font.pixelSize: theme.fontBody
                                 elide: Text.ElideLeft
                             }
                         }
@@ -2511,7 +2511,7 @@ Item {
                             text: "إجمالي الفاتورة"
                             color: theme.textSecondary
                             font.family: "Cairo"
-                            font.pixelSize: 15
+                            font.pixelSize: theme.fontSection
                             font.bold: true
                         }
                         Item { Layout.fillWidth: true }
@@ -2530,7 +2530,7 @@ Item {
                         text: finalPanel.title
                         color: invoiceVM.paymentDirection === "OUT" ? theme.priceBuy : theme.priceSell
                         font.family: "Cairo"
-                        font.pixelSize: 16
+                        font.pixelSize: theme.fontSection
                         font.bold: true
                         horizontalAlignment: Text.AlignRight
                     }
@@ -2570,7 +2570,7 @@ Item {
                                 color: modelData.kind === "CUSTOMER_OWES" ? theme.accountReceivable
                                      : modelData.kind === "SHOP_OWES" ? theme.accountPayable : theme.textSecondary
                                 font.family: "Cairo"
-                                font.pixelSize: 12
+                                font.pixelSize: theme.fontBody
                                 font.bold: modelData.kind !== "MONEY"
                             }
                         }
@@ -2582,7 +2582,7 @@ Item {
                         text: invoiceVM.makingApprovalNote
                         color: theme.statusWarning
                         font.family: "Cairo"
-                        font.pixelSize: 14
+                        font.pixelSize: theme.fontSection
                         wrapMode: Text.WordWrap
                         horizontalAlignment: Text.AlignRight
                     }
@@ -2597,7 +2597,7 @@ Item {
                         objectName: "finalizeInvoice"
                         Layout.fillWidth: true
                         Layout.preferredHeight: 36
-                        font.pixelSize: 17
+                        font.pixelSize: theme.fontPageTitle
                         text: invoiceVM.finalizing ? "جارٍ الحفظ…" : "حفظ F9"
                         enabled: invoiceVM.canFinalize
                         onClicked: invoicePage.startFinalize()
@@ -2731,9 +2731,9 @@ Item {
                     RowLayout {
                         Layout.fillWidth: true
                         layoutDirection: Qt.RightToLeft
-                        Label { text: modelData.name; color: theme.textPrimary; font.family: "Cairo"; font.pixelSize: 13; font.bold: true }
+                        Label { text: modelData.name; color: theme.textPrimary; font.family: "Cairo"; font.pixelSize: theme.fontBodyStrong; font.bold: true }
                         Item { Layout.fillWidth: true }
-                        Label { text: modelData.accountText; color: theme.textPrimary; font.family: "Cairo"; font.pixelSize: 12; font.bold: true }
+                        Label { text: modelData.accountText; color: theme.textPrimary; font.family: "Cairo"; font.pixelSize: theme.fontBody; font.bold: true }
                     }
                     Label {
                         Layout.fillWidth: true
@@ -2742,7 +2742,7 @@ Item {
                               .filter(function(v) { return v.length > 0 }).join(" • ")
                         color: (modelData.deadCash || (modelData.warnings || []).length > 0) ? theme.statusWarning : theme.textMuted
                         font.family: "Cairo"
-                        font.pixelSize: 10
+                        font.pixelSize: theme.fontCaption
                         horizontalAlignment: Text.AlignRight
                     }
                 }
@@ -2763,7 +2763,7 @@ Item {
         ColumnLayout {
             anchors.fill: parent
             spacing: 6
-            Label { Layout.fillWidth: true; text: "موافقة المدير على التسوية"; color: theme.amber; font.family: "Cairo"; font.pixelSize: 14; font.bold: true; horizontalAlignment: Text.AlignRight }
+            Label { Layout.fillWidth: true; text: "موافقة المدير على التسوية"; color: theme.amber; font.family: "Cairo"; font.pixelSize: theme.fontSection; font.bold: true; horizontalAlignment: Text.AlignRight }
             TextInputField { id: approverUser; objectName: "approverUser"; Layout.fillWidth: true; placeholderText: text.length > 0 ? "" : "اسم المستخدم" }
             TextInputField { id: approverPassword; objectName: "approverPassword"; Layout.fillWidth: true; echoMode: TextInput.Password; placeholderText: text.length > 0 ? "" : "كلمة المرور"; onAccepted: approveButton.clicked() }
             RowLayout {
@@ -2810,7 +2810,7 @@ Item {
             text: confirmDialog.title
             color: theme.gold
             font.family: "Cairo"
-            font.pixelSize: 15
+            font.pixelSize: theme.fontSection
             font.bold: true
             horizontalAlignment: Text.AlignRight
             topPadding: 12
@@ -2841,14 +2841,14 @@ Item {
                         text: modelData[0]
                         color: theme.textMuted
                         font.family: "Cairo"
-                        font.pixelSize: 13
+                        font.pixelSize: theme.fontBodyStrong
                     }
                     Item { Layout.fillWidth: true }
                     Label {
                         text: modelData[1] || ""
                         color: index === 3 ? theme.goldBright : theme.textPrimary
                         font.family: "Cairo"
-                        font.pixelSize: index === 3 ? 17 : 14
+                        font.pixelSize: index === 3 ? theme.fontPageTitle : theme.fontSection
                         font.bold: true
                     }
                 }
@@ -2862,7 +2862,7 @@ Item {
                 text: "⚠ " + invoiceVM.settlementWarning
                 color: theme.amber
                 font.family: "Cairo"
-                font.pixelSize: 13
+                font.pixelSize: theme.fontBodyStrong
                 font.bold: true
                 horizontalAlignment: Text.AlignRight
             }
@@ -2889,14 +2889,14 @@ Item {
                     wrapMode: Text.WordWrap
                     color: theme.statusWarning
                     font.family: "Cairo"
-                    font.pixelSize: 12
+                    font.pixelSize: theme.fontBody
                     font.bold: true
                     horizontalAlignment: Text.AlignRight
                 }
                 SmallButton {
                     objectName: "openPrintingSettings"
                     text: "إعدادات الطباعة"
-                    font.pixelSize: 11
+                    font.pixelSize: theme.fontTableHeader
                     onClicked: { confirmDialog.close(); invoiceVM.openPrintingSettings() }
                 }
             }

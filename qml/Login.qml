@@ -14,7 +14,7 @@ ApplicationWindow {
     title: "مجوهرات ماس — تسجيل الدخول"
     color: theme.bgPrimary
     font.family: "Cairo"
-    font.pixelSize: 13
+    font.pixelSize: theme.fontBodyStrong
     Material.theme: Material.Dark
     Material.accent: theme.gold
     onClosing: Qt.quit()
@@ -57,7 +57,7 @@ ApplicationWindow {
             LoginLabel {
                 text: "\u200fمجوهرات ماس"
                 color: theme.gold
-                font.pixelSize: 24
+                font.pixelSize: theme.fontNumber
                 font.bold: true
             }
             LoginLabel { text: "\u200fتسجيل الدخول إلى التطبيق" }

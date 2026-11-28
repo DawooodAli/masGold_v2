@@ -259,6 +259,31 @@ class GoldSaleUiTests(base.MarketTripHeatPageTests):
                 QTest.qWait(100)
         self.assertEqual(self.warnings, [])
 
+    def test_a_trade_dialog_opened_from_the_suppliers_page_has_its_full_width_and_sits_inside_the_window(self):
+        """Owner 2026-11-28: the cash gold purchase dialog opened from the suppliers page as a thin broken sliver, because its width followed the (hidden) custody page."""
+        self.logo_trip()
+        suppliers = self.root.findChild(QObject, "suppliersPage")
+        for width, height in ((1440, 900), (1280, 800), (1080, 680)):
+            self.root.setWidth(width)
+            self.root.setHeight(height)
+            self.root.setProperty("currentPage", 14)
+            QTest.qWait(150)
+            self.root.findChild(QObject, "marketTripsPage").setProperty("width", 0)        # the custody page was never shown in the real application: a hidden page keeps no width
+            for kind, dialog_name in (("BUY", "tripGoldBuyDialog"), ("SELL", "tripGoldSaleDialog")):
+                with self.subTest(size=(width, height), kind=kind):
+                    QMetaObject.invokeMethod(suppliers, "tradeRequested", Qt.DirectConnection, Q_ARG(str, kind), Q_ARG(str, "10"))
+                    self.wait_until(lambda: self.item(dialog_name).property("opened"), "the trade dialog opened")
+                    dialog = self.item(dialog_name)
+                    QTest.qWait(150)
+                    self.assertGreaterEqual(dialog.property("width"), min(480, width - 24), f"{dialog_name} is a sliver at {width}x{height}")
+                    box = (dialog.property("x"), dialog.property("y"), dialog.property("x") + dialog.property("width"), dialog.property("y") + dialog.property("height"))
+                    self.assertTrue(box[0] >= 0 and box[1] >= 0 and box[2] <= width and box[3] <= height, f"{dialog_name} {box} leaves the {width}x{height} window")
+                    dialog.close()
+                    QTest.qWait(150)
+                    self.root.setProperty("currentPage", 14)
+                    QTest.qWait(100)
+        self.assertEqual(self.warnings, [])
+
     def test_without_an_open_custody_the_owner_is_told_instead_of_a_silent_nothing(self):
         self.root.setWidth(1080)
         self.root.setHeight(680)

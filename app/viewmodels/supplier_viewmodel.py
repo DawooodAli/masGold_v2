@@ -32,6 +32,21 @@ def whole_money(value):
     return money(Decimal(str(value)).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
 
 
+def cash_trade_row(r):
+    """One cash gold trade through market custody, as display texts (read only: no supplier account movement)."""
+    buy = r["kind"] == "BUY"
+    parts = []
+    for line in r["lines"]:
+        what = (f"عيار {line['karat']}" if line.get("karat") else
+                f"سبيكة بعيار فعلي {number(line['fineness'], 1)} بالألف" if line.get("fineness") is not None else "ذهب")
+        parts.append(f"{what}: {grams(line['weight'])} جرام")
+    return {"id": r["entry_id"], "kind": r["kind"], "kindText": "شراء ذهب من المورد" if buy else "بيع ذهب للمورد",
+            "date": date_text(r["trade_date"]), "code": r["code"], "reference": r["reference"],
+            "detail": "  •  ".join(parts), "weight": f"{grams(r['weight'])} جرام", "total": f"{money(r['total_price'])} ج",
+            "reversed": r["reversed"],
+            "state": "معكوسة بعملية عكس" if r["reversed"] else ""}
+
+
 def gold_position_text(direction, amount, karat=None):
     """'علينا للمورد 40.050 جرام' / 'لنا عند المورد 9.950 جرام عيار 21' (the magnitude only; the words give the sign)."""
     if direction == rules.SETTLED:
@@ -1429,4 +1444,6 @@ class SupplierViewModel(QObject):
                 "canReverse": bool(r.get("settlement_id")) and not r.get("reversed_by")}
                            for r in self._detail["gold_ledger"]],
             "makingLedger": [making_row(r) for r in self._detail["making_ledger"]],
+            "cashTrades": [cash_trade_row(r) for r in self._detail.get("cash_trades", [])],
+            "cashTradeCount": len(self._detail.get("cash_trades", [])),
         }

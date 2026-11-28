@@ -199,9 +199,9 @@ class CustomerPickerTests(unittest.TestCase):
 
 # ---------------------------------------------------------------- typography pilot (Task 08): geometry helpers shared with tests/test_return_history_ux.py
 CAIRO = Path(__file__).resolve().parents[1] / "resources" / "fonts" / "Cairo.ttf"
-SELECTED_CARD_HEIGHT = 52          # PickerButton.implicitHeight while a customer is selected
-ROW_FONT = {"رقم العميل": 11, "الهاتف": 11, "تحذيرات نشطة": 11}      # result-row lines by their text prefix
-BALANCE_FONT = 12                                                      # the balance line of the selected card and of a result row
+SELECTED_CARD_HEIGHT = 56          # PickerButton.implicitHeight while a customer is selected
+ROW_FONT = {"رقم العميل": 12, "الهاتف": 12, "تحذيرات نشطة": 12}      # result-row lines by their text prefix
+BALANCE_FONT = 13                                                      # the balance line of the selected card and of a result row
 
 
 def scene_rect(item):
@@ -375,7 +375,7 @@ class CustomerPickerQmlTests(unittest.TestCase):
                 self.assertTrue(vm.errorMessage)
                 errors = [i for i in text_items(picker) if i.property("text").lstrip("\u200f") == vm.errorMessage]
                 self.assertEqual(len(errors), 1)
-                self.assertEqual(px(errors[0]), 11)
+                self.assertEqual(px(errors[0]), 12)
                 self.assertTrue(inside(scene_rect(errors[0]), scene_rect(picker)), "the error line is outside the picker")
                 vm._service.get_customer_for_selection.side_effect = lambda identifier, **unused: deepcopy({str(r["customer_id"]): r for r in rows}[identifier])
                 QMetaObject.invokeMethod(picker, "setCustomerId", Qt.DirectConnection, Q_ARG("QVariant", str(rows[0]["customer_id"])))

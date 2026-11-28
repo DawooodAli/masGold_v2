@@ -23,7 +23,7 @@ Item {
     // Owner 2026-11-10: five older cards are hidden by default (gold price, price indicator, scrap balance, sold weight, scrap buying price). One switch brings them back; their data and tests are untouched.
     property bool showRetired: false
     readonly property bool wide: width >= 1000
-    readonly property int boost: 2                  // owner review (2026-10-22): the dashboard reads from a distance, every themed size is two points bigger
+    readonly property int boost: 1                  // owner review (2026-10-22): the dashboard reads from a distance, every themed size is one point bigger (the type scale of 2026-11-28 is already larger)
 
     Theme { id: theme }                                            // the light / navy experiment was rolled back (owner 2026-11-18)
 

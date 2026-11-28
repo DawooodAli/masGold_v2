@@ -20,7 +20,7 @@ ApplicationWindow {
     // Global application font. Qt Quick Controls inherit this font,
     // including Button, ComboBox popup items, TextField, TextArea and Label.
     font.family: "Cairo"
-    font.pixelSize: 12
+    font.pixelSize: theme.fontBody
 
     color: theme.bgPrimary
 
@@ -117,7 +117,7 @@ ApplicationWindow {
         property string value: ""
         text: "\u200f" + value
         font.family: "Cairo"
-        font.pixelSize: 12
+        font.pixelSize: theme.fontBody
         color: theme.textPrimary
         horizontalAlignment: Text.AlignRight
         verticalAlignment: Text.AlignVCenter
@@ -183,7 +183,7 @@ ApplicationWindow {
             visible: priceGrid.derivedText !== ""
             value: priceGrid.derivedText
             color: theme.textMuted
-            font.pixelSize: 12
+            font.pixelSize: theme.fontBody
             wrapMode: Text.WordWrap
         }
         Repeater {
@@ -222,7 +222,7 @@ ApplicationWindow {
         height: Math.min(root.height - 40, goldBody.implicitHeight + header.implicitHeight
                          + footer.implicitHeight + topPadding + bottomPadding + 12)
         modal: true
-        padding: 16
+        padding: 12                                                                  // 13 px base size (2026-11-28): a tighter dialog keeps «عرض الأسعار المشتقة» above the footer at 1080x680
         font.family: "Cairo"
         onOpened: {
             goldBuy21.text = ""
@@ -235,7 +235,7 @@ ApplicationWindow {
             value: "أسعار الذهب"
             color: theme.gold
             font.bold: true
-            font.pixelSize: 20
+            font.pixelSize: theme.fontPageTitle
             leftPadding: 24; rightPadding: 24; topPadding: 12; bottomPadding: 4
         }
         background: Rectangle {
@@ -255,7 +255,7 @@ ApplicationWindow {
                 objectName: "goldPriceBody"
                 width: Math.min(goldPriceScroll.availableWidth, 548)
                 x: (goldPriceScroll.availableWidth - width) / 2
-                spacing: 10
+                spacing: 8
                 Rectangle {
                     Layout.fillWidth: true
                     implicitHeight: goldStatus.implicitHeight + 20
@@ -304,7 +304,7 @@ ApplicationWindow {
                             visible: goldPriceVM.prices.length > 0
                             value: "آخر تحديث: \u2066" + goldPriceVM.activatedAt + "\u2069  |  عمر السعر: " + goldPriceVM.ageText
                             color: theme.textSecondary
-                            font.pixelSize: 11
+                            font.pixelSize: theme.fontTableHeader
                             ToolTip.visible: goldStatusHover.hovered
                             ToolTip.text: "وقت المصدر: " + goldPriceVM.providerTimestamp + "\nوقت الجلب: " + goldPriceVM.fetchedAt
                             HoverHandler { id: goldStatusHover }
@@ -329,7 +329,7 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     value: "جنيه مصري / جرام · الشراء والبيع من منظور المحل"
                     color: theme.textMuted
-                    font.pixelSize: 11
+                    font.pixelSize: theme.fontTableHeader
                 }
                 Repeater {
                     model: goldPriceVM.warnings
@@ -338,7 +338,7 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         value: modelData
                         color: theme.gold
-                        font.pixelSize: 11
+                        font.pixelSize: theme.fontTableHeader
                     }
                 }
                 ColumnLayout {
@@ -386,13 +386,13 @@ ApplicationWindow {
                         ScrollView {
                             Layout.fillWidth: true
                             Layout.maximumWidth: 260
-                            Layout.preferredHeight: 54
+                            Layout.preferredHeight: 46
                             clip: true
                             TextArea {
                                 id: goldManualReason
                                 objectName: "goldManualReason"
                                 font.family: "Cairo"
-                                font.pixelSize: 12
+                                font.pixelSize: theme.fontBody
                                 horizontalAlignment: Text.AlignRight
                                 topPadding: 8; bottomPadding: 8; leftPadding: 10; rightPadding: 10
                                 topInset: 0; bottomInset: 0
@@ -431,7 +431,7 @@ ApplicationWindow {
                                 Layout.fillWidth: true
                                 value: "الأسعار المشتقة — راجعها ثم اعتمد السعر اليدوي"
                                 color: theme.gold
-                                font.pixelSize: 11
+                                font.pixelSize: theme.fontTableHeader
                             }
                             GoldPriceGrid { objectName: "goldPreviewPrices"; Layout.fillWidth: true; priceRows: goldPriceVM.previewPrices }
                         }
@@ -924,7 +924,7 @@ ApplicationWindow {
                                 color: theme.gold
 
                                 font.family: "Cairo"
-                                font.pixelSize: 20
+                                font.pixelSize: theme.fontPageTitle
                                 font.bold: true
 
                                 horizontalAlignment:
@@ -941,7 +941,7 @@ ApplicationWindow {
                                 color: theme.textMuted
 
                                 font.family: "Cairo"
-                                font.pixelSize: 12
+                                font.pixelSize: theme.fontBody
 
                                 horizontalAlignment:
                                     Text.AlignRight
@@ -1204,7 +1204,7 @@ ApplicationWindow {
                                     text: "العيار"
                                     color: theme.textSecondary
                                     font.family: "Cairo"
-                                    font.pixelSize: 11
+                                    font.pixelSize: theme.fontTableHeader
                                 }
 
                                 ComboBox {
@@ -1226,7 +1226,7 @@ ApplicationWindow {
                                     text: "الصنف"
                                     color: theme.textSecondary
                                     font.family: "Cairo"
-                                    font.pixelSize: 11
+                                    font.pixelSize: theme.fontTableHeader
                                 }
 
                                 ComboBox {
@@ -1271,7 +1271,7 @@ ApplicationWindow {
                                         color: theme.textSecondary
 
                                         font.family: "Cairo"
-                                        font.pixelSize: 11
+                                        font.pixelSize: theme.fontTableHeader
 
                                         horizontalAlignment:
                                             Text.AlignRight
@@ -1343,7 +1343,7 @@ ApplicationWindow {
                                         color: theme.textSecondary
 
                                         font.family: "Cairo"
-                                        font.pixelSize: 11
+                                        font.pixelSize: theme.fontTableHeader
 
                                         horizontalAlignment:
                                             Text.AlignRight
@@ -1388,7 +1388,7 @@ ApplicationWindow {
                                         color: theme.textMuted
 
                                         font.family: "Cairo"
-                                        font.pixelSize: 10
+                                        font.pixelSize: theme.fontCaption
 
                                         horizontalAlignment:
                                             Text.AlignRight
@@ -1738,7 +1738,7 @@ ApplicationWindow {
                                 color: theme.textMuted
 
                                 font.family: "Cairo"
-                                font.pixelSize: 14
+                                font.pixelSize: theme.fontSection
 
                                 Layout.alignment:
                                     Qt.AlignHCenter
@@ -1757,7 +1757,7 @@ ApplicationWindow {
                                 color: theme.textDisabled
 
                                 font.family: "Cairo"
-                                font.pixelSize: 11
+                                font.pixelSize: theme.fontTableHeader
 
                                 Layout.alignment:
                                     Qt.AlignHCenter
@@ -1852,7 +1852,7 @@ ApplicationWindow {
                                         color: theme.gold
 
                                         font.family: "Cairo"
-                                        font.pixelSize: 13
+                                        font.pixelSize: theme.fontBodyStrong
                                         font.bold: true
 
                                         horizontalAlignment: Text.AlignRight
@@ -1869,7 +1869,7 @@ ApplicationWindow {
                                         color: theme.textPrimary
 
                                         font.family: "Cairo"
-                                        font.pixelSize: 13
+                                        font.pixelSize: theme.fontBodyStrong
                                         font.bold: true
 
                                         elide: Text.ElideLeft
@@ -1893,7 +1893,7 @@ ApplicationWindow {
                                         color: theme.textSecondary
 
                                         font.family: "Cairo"
-                                        font.pixelSize: 12
+                                        font.pixelSize: theme.fontBody
 
                                         elide: Text.ElideLeft
                                         horizontalAlignment: Text.AlignRight
@@ -1918,7 +1918,7 @@ ApplicationWindow {
                                         color: theme.textMuted
 
                                         font.family: "Cairo"
-                                        font.pixelSize: 11
+                                        font.pixelSize: theme.fontTableHeader
 
                                         elide: Text.ElideLeft
                                         horizontalAlignment: Text.AlignRight
@@ -1962,7 +1962,7 @@ ApplicationWindow {
                                                 : theme.green
 
                                             font.family: "Cairo"
-                                            font.pixelSize: 10
+                                            font.pixelSize: theme.fontCaption
                                             font.bold: true
                                         }
                                     }
@@ -2007,7 +2007,7 @@ ApplicationWindow {
                                             color: theme.amber
 
                                             font.family: "Cairo"
-                                            font.pixelSize: 11
+                                            font.pixelSize: theme.fontTableHeader
                                             font.bold: true
                                         }
 
@@ -2031,7 +2031,7 @@ ApplicationWindow {
                                                 theme.textPrimary
 
                                             font.family: "Cairo"
-                                            font.pixelSize: 12
+                                            font.pixelSize: theme.fontBody
                                             fontSizeMode: Text.HorizontalFit
                                             minimumPixelSize: 9
                                             elide: Text.ElideMiddle
@@ -2054,7 +2054,7 @@ ApplicationWindow {
                                             : theme.amber
 
                                         font.family: "Cairo"
-                                        font.pixelSize: 11
+                                        font.pixelSize: theme.fontTableHeader
 
                                         horizontalAlignment: Text.AlignRight
                                     }
@@ -2149,7 +2149,7 @@ ApplicationWindow {
                         anchors.fill: parent
                         anchors.margins: 18
                         spacing: 10
-                        GoldPriceLabel { Layout.fillWidth: true; value: "🔒  الإدارة"; color: theme.gold; font.pixelSize: 18; font.bold: true }
+                        GoldPriceLabel { Layout.fillWidth: true; value: "🔒  الإدارة"; color: theme.gold; font.pixelSize: theme.fontPageTitle; font.bold: true }
                         GoldPriceLabel { Layout.fillWidth: true; wrapMode: Text.WordWrap; value: "اكتب كلمة مرور حسابك للدخول."; color: theme.textMuted }
                         TextField {
                             id: gatePassword
@@ -2403,7 +2403,7 @@ ApplicationWindow {
                     color: theme.gold
 
                     font.family: "Cairo"
-                    font.pixelSize: 23
+                    font.pixelSize: theme.fontNumber
                     font.bold: true
 
                     horizontalAlignment: Text.AlignHCenter
@@ -2420,7 +2420,7 @@ ApplicationWindow {
                     color: theme.textMuted
 
                     font.family: "Cairo"
-                    font.pixelSize: 11
+                    font.pixelSize: theme.fontTableHeader
 
                     horizontalAlignment: Text.AlignHCenter
 
@@ -2589,29 +2589,29 @@ ApplicationWindow {
                             objectName: "goldPriceHeadline"
                             property string text: goldPriceVM.headline
                             layoutDirection: Qt.RightToLeft
-                            GoldPriceLabel { value: "سعر عيار 21"; color: theme.gold; font.bold: true; font.pixelSize: 14; wrapMode: Text.NoWrap }
+                            GoldPriceLabel { value: "سعر عيار 21"; color: theme.gold; font.bold: true; font.pixelSize: theme.fontSection; wrapMode: Text.NoWrap }
                             Item { Layout.fillWidth: true }
                         }
                         RowLayout {
                             Layout.fillWidth: true
                             layoutDirection: Qt.RightToLeft
-                            GoldPriceLabel { value: "بيع"; color: theme.priceSell; font.pixelSize: 13; wrapMode: Text.NoWrap }
+                            GoldPriceLabel { value: "بيع"; color: theme.priceSell; font.pixelSize: theme.fontBodyStrong; wrapMode: Text.NoWrap }
                             Item { Layout.fillWidth: true }
                             GoldPriceLabel {
                                 objectName: "goldTopSell"
                                 value: goldPriceVM.headlineSell; color: theme.priceSell
-                                font.bold: true; font.pixelSize: 20; wrapMode: Text.NoWrap
+                                font.bold: true; font.pixelSize: theme.fontPageTitle; wrapMode: Text.NoWrap
                             }
                         }
                         RowLayout {
                             Layout.fillWidth: true
                             layoutDirection: Qt.RightToLeft
-                            GoldPriceLabel { value: "شراء"; color: theme.priceBuy; font.pixelSize: 13; wrapMode: Text.NoWrap }
+                            GoldPriceLabel { value: "شراء"; color: theme.priceBuy; font.pixelSize: theme.fontBodyStrong; wrapMode: Text.NoWrap }
                             Item { Layout.fillWidth: true }
                             GoldPriceLabel {
                                 objectName: "goldTopBuy"
                                 value: goldPriceVM.headlineBuy; color: theme.priceBuy
-                                font.bold: true; font.pixelSize: 20; wrapMode: Text.NoWrap
+                                font.bold: true; font.pixelSize: theme.fontPageTitle; wrapMode: Text.NoWrap
                             }
                         }
                         GoldPriceLabel {
@@ -2620,7 +2620,7 @@ ApplicationWindow {
                             value: goldPriceVM.simpleStatus
                             color: goldPriceVM.status === "ERROR" ? theme.priceError
                                    : goldPriceVM.status === "STALE_ALLOWED" ? theme.priceWarning : theme.textMuted
-                            font.pixelSize: 11
+                            font.pixelSize: theme.fontTableHeader
                             elide: Text.ElideLeft
                             wrapMode: Text.NoWrap
                         }
@@ -2642,7 +2642,7 @@ ApplicationWindow {
                                     radius: 4
                                     color: current ? theme.gold : "transparent"
                                     border.color: current ? theme.gold : theme.border
-                                    GoldPriceLabel { anchors.centerIn: parent; value: parent.modelData.text; font.pixelSize: 11; wrapMode: Text.NoWrap
+                                    GoldPriceLabel { anchors.centerIn: parent; value: parent.modelData.text; font.pixelSize: theme.fontTableHeader; wrapMode: Text.NoWrap
                                                      color: parent.current ? theme.bgPrimary : theme.textPrimary }
                                     MouseArea {
                                         anchors.fill: parent
@@ -2679,14 +2679,14 @@ ApplicationWindow {
                         text: "خطأ في الاتصال"
                         color: theme.red
                         font.family: "Cairo"
-                        font.pixelSize: 12
+                        font.pixelSize: theme.fontBody
                     }
                     Label {
                         objectName: "topUserName"
                         Layout.fillWidth: true
                         text: "\u200f" + appSession.displayName
                         font.family: "Cairo"
-                        font.pixelSize: 13
+                        font.pixelSize: theme.fontBodyStrong
                         color: theme.textSecondary
                         horizontalAlignment: Text.AlignRight
                         elide: Text.ElideLeft
@@ -2696,7 +2696,7 @@ ApplicationWindow {
                         objectName: "logoutButton"
                         Layout.preferredHeight: 28
                         font.family: "Cairo"
-                        font.pixelSize: 12
+                        font.pixelSize: theme.fontBody
                         leftPadding: 10
                         rightPadding: 10
                         text: "خروج"
@@ -2718,7 +2718,7 @@ ApplicationWindow {
                     color: theme.textDisabled
 
                     font.family: "Cairo"
-                    font.pixelSize: 10
+                    font.pixelSize: theme.fontCaption
 
                     horizontalAlignment: Text.AlignHCenter
 
@@ -2809,7 +2809,7 @@ ApplicationWindow {
                 : theme.textSecondary
 
             font.family: "Cairo"
-            font.pixelSize: 14
+            font.pixelSize: theme.fontSection
             font.bold: parent.selected
 
             horizontalAlignment: Text.AlignRight
@@ -2869,7 +2869,7 @@ ApplicationWindow {
         text: "\u200f" + value
         textFormat: Text.PlainText
         font.family: "Cairo"
-        font.pixelSize: 12
+        font.pixelSize: theme.fontBody
         color: theme.textPrimary
         horizontalAlignment: Text.AlignRight
         verticalAlignment: Text.AlignVCenter
@@ -3107,7 +3107,7 @@ ApplicationWindow {
                 CustomerLabel {
                     value: customerVM.busy ? "جارٍ التحميل…" : "بيانات العملاء وحساباتهم"
                     color: theme.gold
-                    font.pixelSize: 18
+                    font.pixelSize: theme.fontPageTitle
                     font.bold: true
                 }
             }
@@ -3280,20 +3280,20 @@ ApplicationWindow {
                                                 Layout.fillWidth: true
                                                 value: String(modelData.name || "")
                                                 font.bold: true
-                                                font.pixelSize: 13
+                                                font.pixelSize: theme.fontBodyStrong
                                                 wrapMode: Text.NoWrap
                                                 elide: Text.ElideLeft
                                             }
                                             CustomerLabel {
                                                 value: "#" + modelData.id + "  ·  " + (modelData.customer_code || "—")
                                                 color: theme.gold
-                                                font.pixelSize: 11
+                                                font.pixelSize: theme.fontTableHeader
                                                 wrapMode: Text.NoWrap
                                             }
                                             CustomerLabel {
                                                 value: String(modelData.status_label || "")
                                                 color: modelData.is_active ? theme.green : theme.textMuted
-                                                font.pixelSize: 11
+                                                font.pixelSize: theme.fontTableHeader
                                                 wrapMode: Text.NoWrap
                                             }
                                         }
@@ -3307,14 +3307,14 @@ ApplicationWindow {
                                                 value: [modelData.mobile, modelData.type_label, modelData.place]
                                                        .filter(function(v) { return v && String(v).length > 0 }).join("  ·  ") || "—"
                                                 color: theme.textSecondary
-                                                font.pixelSize: 11
+                                                font.pixelSize: theme.fontTableHeader
                                                 wrapMode: Text.NoWrap
                                                 elide: Text.ElideLeft
                                             }
                                             CustomerLabel {
                                                 value: "آخر حركة: " + (modelData.last_transaction_text || "—")
                                                 color: theme.textMuted
-                                                font.pixelSize: 11
+                                                font.pixelSize: theme.fontTableHeader
                                                 wrapMode: Text.NoWrap
                                                 elide: Text.ElideLeft
                                                 Layout.maximumWidth: 150
@@ -3323,7 +3323,7 @@ ApplicationWindow {
                                                 objectName: "customerRowBalance"
                                                 value: String(modelData.balance_text || "") + " — " + (modelData.balance_meaning || "")
                                                 color: modelData.balance_nonzero ? theme.gold : theme.green
-                                                font.pixelSize: 12
+                                                font.pixelSize: theme.fontBody
                                                 font.bold: true
                                                 wrapMode: Text.NoWrap
                                             }
@@ -3358,7 +3358,7 @@ ApplicationWindow {
                                     Layout.fillWidth: true
                                     value: "صفحة " + customerVM.page + " · حتى " + customerVM.pageSize + " عميل"
                                     color: theme.textMuted
-                                    font.pixelSize: 11
+                                    font.pixelSize: theme.fontTableHeader
                                 }
                                 CustomerButton {
                                     text: "السابق"
@@ -3388,7 +3388,7 @@ ApplicationWindow {
                                 Layout.fillWidth: true
                                 value: customerVM.hasSelection ? String(customersPage.customer.name || "") : "ملف العميل"
                                 color: theme.gold
-                                font.pixelSize: 18
+                                font.pixelSize: theme.fontPageTitle
                                 font.bold: true
                             }
                             // رصيد قديم من دفتر ورقي: right under the customer's name (owner request); the dialog lives in the account page below.
@@ -3405,7 +3405,7 @@ ApplicationWindow {
                                     Layout.fillWidth: true
                                     value: "رصيد من دفتر ورقي على العميل أو له، بدون أي حركة في الخزنة أو البنوك."
                                     color: theme.textMuted
-                                    font.pixelSize: 11
+                                    font.pixelSize: theme.fontTableHeader
                                 }
                             }
                             CustomerMessageBox { message: customerVM.profileErrorMessage }
@@ -3453,13 +3453,13 @@ ApplicationWindow {
                                            + "  ·  " + String(customersPage.customer.mobile || "—")
                                            + "  ·  " + String(customersPage.customer.place || "—")
                                     color: theme.textSecondary
-                                    font.pixelSize: 12
+                                    font.pixelSize: theme.fontBody
                                 }
                                 CustomerLabel {
                                     Layout.fillWidth: true
                                     value: "آخر حركة مالية: " + String(customersPage.customer.last_transaction_text || "—")
                                     color: theme.textMuted
-                                    font.pixelSize: 11
+                                    font.pixelSize: theme.fontTableHeader
                                 }
                                 CustomerLabel {
                                     Layout.fillWidth: true
@@ -3493,14 +3493,14 @@ ApplicationWindow {
                                             value: (customerVM.deadCashSummary.countText || "") + "  |  " + (customerVM.deadCashSummary.totalText || "")
                                                    + "  |  " + (customerVM.deadCashSummary.lastText || "")
                                             color: theme.textSecondary
-                                            font.pixelSize: 11
+                                            font.pixelSize: theme.fontTableHeader
                                         }
                                         CustomerLabel {
                                             Layout.fillWidth: true
                                             visible: !!customerVM.deadCashSummary.reversedText
                                             value: customerVM.deadCashSummary.reversedText || ""
                                             color: theme.textMuted
-                                            font.pixelSize: 10
+                                            font.pixelSize: theme.fontCaption
                                         }
                                     }
                                 }
@@ -3559,7 +3559,7 @@ ApplicationWindow {
                                     Layout.fillWidth: true
                                     value: "السجل للعرض فقط"
                                     color: theme.textMuted
-                                    font.pixelSize: 10
+                                    font.pixelSize: theme.fontCaption
                                 }
                             CustomerAccountPage {
                                 id: customerAccountHost
@@ -3697,14 +3697,14 @@ ApplicationWindow {
                                                        ? (modelData.reference || "") + "  |  " + (modelData.date_text || "—")
                                                        : "رقم السجل: " + modelData.id + "  |  " + (modelData.occurred_at || modelData.created_at || "—")
                                                 color: theme.textMuted
-                                                font.pixelSize: 11
+                                                font.pixelSize: theme.fontTableHeader
                                             }
                                             CustomerLabel {
                                                 Layout.fillWidth: true
                                                 visible: customersPage.historyTab === 0
                                                 value: "المرجع: " + (modelData.reference_code || modelData.reference_id || "—")
                                                 color: theme.textSecondary
-                                                font.pixelSize: 10
+                                                font.pixelSize: theme.fontCaption
                                             }
                                             CustomerLabel {
                                                 Layout.fillWidth: true
@@ -3724,7 +3724,7 @@ ApplicationWindow {
                                                 visible: customersPage.historyTab === 2
                                                 value: "الرصيد قبل الشطب: " + (modelData.balance_before_text || "—") + " | بعده: " + (modelData.balance_after_text || "—")
                                                 color: theme.textSecondary
-                                                font.pixelSize: 10
+                                                font.pixelSize: theme.fontCaption
                                             }
 
                                             CustomerLabel {
@@ -3744,7 +3744,7 @@ ApplicationWindow {
                                                 visible: customersPage.historyTab === 2 && !!modelData.is_reversed
                                                 value: "عُكس الشطب: " + (modelData.reversed_at || "—") + " | " + (modelData.reversal_reason || "—")
                                                 color: theme.textMuted
-                                                font.pixelSize: 10
+                                                font.pixelSize: theme.fontCaption
                                             }
                                             CustomerButton {
                                                 objectName: "reverseDeadCash_" + (modelData.reference || "")
@@ -3860,7 +3860,7 @@ ApplicationWindow {
                 value: customerFormDialog.editing ? "تعديل بيانات العميل" : "إضافة عميل"
                 padding: 16
                 color: theme.gold
-                font.pixelSize: 18
+                font.pixelSize: theme.fontPageTitle
                 font.bold: true
             }
             contentItem: ScrollView {
@@ -3895,7 +3895,7 @@ ApplicationWindow {
                         visible: !customerFormDialog.editing
                         value: "يُنشأ كود العميل تلقائياً بعد الحفظ."
                         color: theme.textMuted
-                        font.pixelSize: 10
+                        font.pixelSize: theme.fontCaption
                     }
                     CustomerFormRow {
                         id: customerMobileInput
@@ -3961,7 +3961,7 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         value: "الاسم مطلوب. يمكن تكرار الأسماء؛ لكل عميل رقم مستقل."
                         color: theme.textMuted
-                        font.pixelSize: 10
+                        font.pixelSize: theme.fontCaption
                     }
                 }
             }
@@ -4016,7 +4016,7 @@ ApplicationWindow {
                 value: "العملاء المشطوب رصيدهم"
                 padding: 16
                 color: theme.gold
-                font.pixelSize: 18
+                font.pixelSize: theme.fontPageTitle
                 font.bold: true
             }
             contentItem: ColumnLayout {
@@ -4097,7 +4097,7 @@ ApplicationWindow {
                 value: customerStatusDialog.deactivating ? "تأكيد تعطيل العميل" : "تأكيد إعادة التفعيل"
                 padding: 16
                 color: theme.gold
-                font.pixelSize: 18
+                font.pixelSize: theme.fontPageTitle
                 font.bold: true
             }
             contentItem: ColumnLayout {
@@ -4182,7 +4182,7 @@ ApplicationWindow {
                 value: "⛔ تحويل إلى رصيد مشطوب"
                 padding: 16
                 color: theme.amber
-                font.pixelSize: 18
+                font.pixelSize: theme.fontPageTitle
                 font.bold: true
             }
             contentItem: ColumnLayout {
@@ -4231,7 +4231,7 @@ ApplicationWindow {
                     visible: writeOffDialog.step === 0
                     value: "هذه العملية لا تحذف الفواتير أو التاريخ. سيتم تخفيض الرصيد النشط للعميل وتسجيل المبلغ في سجل الرصيد المشطوب."
                     color: theme.textSecondary
-                    font.pixelSize: 11
+                    font.pixelSize: theme.fontTableHeader
                 }
                 CustomerLabel {
                     objectName: "writeOffConfirmText"
@@ -4323,7 +4323,7 @@ ApplicationWindow {
                 value: "دمج / حذف العميل"
                 padding: 16
                 color: theme.gold
-                font.pixelSize: 18
+                font.pixelSize: theme.fontPageTitle
                 font.bold: true
             }
             contentItem: ColumnLayout {
@@ -4346,7 +4346,7 @@ ApplicationWindow {
                     visible: customerMergeDialog.confirming === ""
                     value: "الدمج: كل سجلات هذا العميل (الفواتير والحساب والعربون والتسويات) تنتقل للعميل الذي تختاره، ويتعطل هذا العميل."
                     color: theme.textSecondary
-                    font.pixelSize: 11
+                    font.pixelSize: theme.fontTableHeader
                 }
                 RowLayout {
                     visible: customerMergeDialog.confirming === ""
@@ -4382,7 +4382,7 @@ ApplicationWindow {
                     visible: customerMergeDialog.confirming === "" && !customerMergeDialog.details.deletable
                     value: "الحذف غير متاح: عليه سجلات. استخدم الدمج أو التعطيل."
                     color: theme.textMuted
-                    font.pixelSize: 11
+                    font.pixelSize: theme.fontTableHeader
                 }
                 CustomerLabel {
                     Layout.fillWidth: true
@@ -4456,7 +4456,7 @@ ApplicationWindow {
                 value: "عكس الشطب " + reverseDeadCashDialog.reference
                 padding: 16
                 color: theme.gold
-                font.pixelSize: 18
+                font.pixelSize: theme.fontPageTitle
                 font.bold: true
             }
             contentItem: ColumnLayout {
@@ -4533,7 +4533,7 @@ ApplicationWindow {
             GoldPriceLabel {
                 Layout.fillWidth: true; visible: sectionCard.sectionTitle.length > 0
                 value: sectionCard.sectionTitle; color: sectionCard.accentColor
-                font.pixelSize: 15; font.bold: true
+                font.pixelSize: theme.fontSection; font.bold: true
             }
             ColumnLayout { id: sectionBody; Layout.fillWidth: true; spacing: 10 }
         }
@@ -4620,7 +4620,7 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 value: "الورق: " + (printerChoice.vm ? (printerChoice.kind === "bill" ? printerChoice.vm.billFormat
                                                                                     : printerChoice.vm.labelFormat) : "")
-                color: theme.textMuted; font.pixelSize: 11
+                color: theme.textMuted; font.pixelSize: theme.fontTableHeader
             },
             RowLayout {
                 Layout.fillWidth: true; layoutDirection: Qt.RightToLeft; spacing: 8
@@ -4649,7 +4649,7 @@ ApplicationWindow {
             GoldPriceLabel {
                 Layout.fillWidth: true
                 value: "اختيار الطابعة خاص بهذا الجهاز؛ طابعة الفواتير مستقلة تماماً عن طابعة الباركود."
-                color: theme.textMuted; font.pixelSize: 11
+                color: theme.textMuted; font.pixelSize: theme.fontTableHeader
             },
             PrinterChoice { kind: "bill"; Layout.fillWidth: true },
             PrinterChoice { kind: "label"; Layout.fillWidth: true },
@@ -4683,7 +4683,7 @@ ApplicationWindow {
             GoldPriceLabel {
                 Layout.fillWidth: true; wrapMode: Text.WordWrap
                 value: "هذه هي كلمة مرور دخولك نفسها، وهي التي تفتح الإدارة (المراجعات والتقارير والموردون وعهدة السوق والإعدادات). اكتب الحالية ثم الجديدة مرتين (٦ أحرف على الأقل)."
-                color: theme.textMuted; font.pixelSize: 11
+                color: theme.textMuted; font.pixelSize: theme.fontTableHeader
             },
             GridLayout {
                 Layout.fillWidth: true; columns: 2; layoutDirection: Qt.RightToLeft; columnSpacing: 10; rowSpacing: 8
@@ -4730,7 +4730,7 @@ ApplicationWindow {
             GoldPriceLabel {
                 Layout.fillWidth: true; wrapMode: Text.WordWrap
                 value: "مرحلتان، كل واحدة تتسجّل مرة واحدة ولا تتغير: (١) رصيد الكسر والكاش والبنوك والمحافظ، ويتسجّل في الأرصدة الفعلية. (٢) الذهب الجديد بعد الجرد، والبرنامج يحسب مكافئه بعيار 21 ويقفل الكارت. بعدها يأخذ البرنامج جردًا تلقائيًا كل يوم."
-                color: theme.textMuted; font.pixelSize: 11
+                color: theme.textMuted; font.pixelSize: theme.fontTableHeader
             },
             GoldPriceLabel {
                 objectName: "openingRecorded"; Layout.fillWidth: true; wrapMode: Text.WordWrap
@@ -4745,7 +4745,7 @@ ApplicationWindow {
                 visible: !!opening.vm && opening.vm.loaded && !opening.vm.ledgersPosted && !opening.vm.hasOpening
                 enabled: !!opening.vm && !opening.vm.busy
                 GoldPriceLabel { Layout.fillWidth: true; value: "١) رصيد الكسر والكاش والبنوك"; color: theme.gold; font.bold: true }
-                GoldPriceLabel { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.textMuted; font.pixelSize: 11
+                GoldPriceLabel { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.textMuted; font.pixelSize: theme.fontTableHeader
                                  value: "يتسجّل في رصيد الكسر وفي الخزنة وفي حسابات البنوك والمحافظ مباشرة (حركة «رصيد افتتاحي» لكل حساب)، ولا يتغير بعد التسجيل." }
                 GridLayout {
                     columns: 2; layoutDirection: Qt.RightToLeft; Layout.fillWidth: true; columnSpacing: 12; rowSpacing: 8
@@ -4770,16 +4770,16 @@ ApplicationWindow {
                         GoldPriceLabel { Layout.preferredWidth: 170; value: bankRow.modelData.name + " (" + bankRow.modelData.typeText + ") ج" }
                         GoldPriceInput { id: bankAmount; objectName: "openingAccount_" + bankRow.modelData.id; Layout.fillWidth: true; Layout.maximumWidth: 300; Layout.preferredHeight: 34
                                          enabled: bankRow.modelData.free }
-                        GoldPriceLabel { visible: !bankRow.modelData.free; value: "لها حركات بالفعل"; color: theme.amber; font.pixelSize: 11 }
+                        GoldPriceLabel { visible: !bankRow.modelData.free; value: "لها حركات بالفعل"; color: theme.amber; font.pixelSize: theme.fontTableHeader }
                         Item { Layout.fillWidth: true }
                     }
                 }
-                GoldPriceLabel { visible: bankRepeater.count === 0; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.amber; font.pixelSize: 11
+                GoldPriceLabel { visible: bankRepeater.count === 0; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.amber; font.pixelSize: theme.fontTableHeader
                                  value: "لا توجد حسابات بنوك أو محافظ بعد: أضفها من «الحسابات المالية» في الإدارة لو عايز تسجّل لها رصيد (مثل فودافون كاش)." }
                 CheckBox {
                     id: ledgersConfirm; objectName: "openingLedgersConfirm"
                     text: "أؤكد أن أرصدة الكسر والكاش والبنوك صحيحة وأنها لا تتغير بعد التسجيل"
-                    font.family: "Cairo"; font.pixelSize: 12
+                    font.family: "Cairo"; font.pixelSize: theme.fontBody
                     contentItem: Text { text: ledgersConfirm.text; font: ledgersConfirm.font; color: theme.textPrimary; horizontalAlignment: Text.AlignRight; leftPadding: 4; rightPadding: ledgersConfirm.indicator.width + 6; verticalAlignment: Text.AlignVCenter }
                 }
                 GoldPriceButton {
@@ -4822,7 +4822,7 @@ ApplicationWindow {
                 CheckBox {
                     id: openingConfirm; objectName: "openingConfirm"
                     text: "أؤكد أن أرقام الذهب الجديد صحيحة، وأن الكارت يتقفل بعد التسجيل"
-                    font.family: "Cairo"; font.pixelSize: 12
+                    font.family: "Cairo"; font.pixelSize: theme.fontBody
                     contentItem: Text { text: openingConfirm.text; font: openingConfirm.font; color: theme.textPrimary; horizontalAlignment: Text.AlignRight; leftPadding: 4; rightPadding: openingConfirm.indicator.width + 6; verticalAlignment: Text.AlignVCenter }
                 }
                 GoldPriceButton {
@@ -4863,7 +4863,7 @@ ApplicationWindow {
             GoldPriceLabel {
                 Layout.fillWidth: true; wrapMode: Text.WordWrap
                 value: "تظهر هذه التصنيفات في «حركة نقدية جديدة» بالخزنة. التصنيف المستخدم في عمليات سابقة لا يُحذف، يمكن تعطيله فقط (فيختفي من القائمة ويبقى اسمه في السجل)."
-                color: theme.textMuted; font.pixelSize: 11
+                color: theme.textMuted; font.pixelSize: theme.fontTableHeader
             },
             Repeater {
                 model: categories.vm ? categories.vm.categories : []
@@ -4947,7 +4947,7 @@ ApplicationWindow {
             GoldPriceLabel {
                 Layout.fillWidth: true; wrapMode: Text.WordWrap
                 value: "التكلفة الفعلية لمصنعية الجرام لكل حرف (رقم واحد لكل الأعيار)، وحد موافقة المدير: بيع بمصنعية جرام أقل منه يحتاج موافقة المدير (فاضي = بدون حد). لما تغيّر الرقم يسري على كل القطع في «ربح المصنعية» (القديمة والجديدة)، لأن القطعة البديلة هتكلّف بالسعر الجديد."
-                color: theme.textMuted; font.pixelSize: 11
+                color: theme.textMuted; font.pixelSize: theme.fontTableHeader
             },
             Repeater {
                 model: costs.vm ? costs.vm.categories : []
@@ -4962,13 +4962,13 @@ ApplicationWindow {
                         text: modelData.cost; placeholderText: "غير محدد"
                     }
                     GoldPriceLabel { Layout.preferredWidth: 60; value: "ج/جرام"; color: theme.textSecondary }
-                    GoldPriceLabel { Layout.preferredWidth: 110; value: "موافقة المدير أقل من"; color: theme.amber; font.pixelSize: 11 }
+                    GoldPriceLabel { Layout.preferredWidth: 110; value: "موافقة المدير أقل من"; color: theme.amber; font.pixelSize: theme.fontTableHeader }
                     GoldPriceInput {
                         id: approvalField; objectName: "approvalField_" + modelData.code
                         Layout.preferredWidth: 100; Layout.preferredHeight: 34
                         text: modelData.approval; placeholderText: "بدون حد"
                     }
-                    GoldPriceLabel { Layout.fillWidth: true; value: modelData.range; color: theme.textMuted; font.pixelSize: 11; elide: Text.ElideLeft }
+                    GoldPriceLabel { Layout.fillWidth: true; value: modelData.range; color: theme.textMuted; font.pixelSize: theme.fontTableHeader; elide: Text.ElideLeft }
                     GoldPriceButton {
                         objectName: "costSave_" + modelData.code; text: "حفظ"
                         enabled: !costs.vm.busy && (costField.text.trim().length > 0 || approvalField.text.trim() !== modelData.approval)
@@ -5002,7 +5002,7 @@ ApplicationWindow {
             GoldPriceLabel {
                 Layout.fillWidth: true; wrapMode: Text.WordWrap
                 value: "فولدر النسخ الاحتياطي اليومي لقاعدة البيانات. يمكن تغييره لأي درايف (مثل D: أو فلاشة أو درايف شبكة). النسخة القادمة المجدولة تُكتب في المكان الجديد، وأي نسخ قديمة تبقى في مكانها."
-                color: theme.textMuted; font.pixelSize: 11
+                color: theme.textMuted; font.pixelSize: theme.fontTableHeader
             },
             RowLayout {
                 Layout.fillWidth: true; layoutDirection: Qt.RightToLeft; spacing: 8
@@ -5046,7 +5046,7 @@ ApplicationWindow {
             GoldPriceLabel {
                 Layout.fillWidth: true; wrapMode: Text.WordWrap
                 value: "التقارير على الأيباد (عرض فقط) تشتغل تلقائيًا مع البرنامج. افتح العنوان التالي من Safari على الأيباد (Tailscale شغال على الكمبيوتر والأيباد بنفس الحساب) ثم «إضافة للشاشة الرئيسية». الدخول بنفس حساب البرنامج."
-                color: theme.textMuted; font.pixelSize: 11
+                color: theme.textMuted; font.pixelSize: theme.fontTableHeader
             },
             GoldPriceLabel {
                 objectName: "webReportsStatus"; Layout.fillWidth: true; wrapMode: Text.WordWrap
@@ -5071,7 +5071,7 @@ ApplicationWindow {
                     onClicked: webCard.vm.enableHttps()
                 }
                 GoldPriceLabel { objectName: "webReportsHttpsMessage"; Layout.fillWidth: true; visible: !!webCard.vm && webCard.vm.httpsMessage.length > 0; wrapMode: Text.WordWrap
-                                 value: webCard.vm ? webCard.vm.httpsMessage : ""; color: theme.textSecondary; font.pixelSize: 11 }
+                                 value: webCard.vm ? webCard.vm.httpsMessage : ""; color: theme.textSecondary; font.pixelSize: theme.fontTableHeader }
                 GoldPriceButton {
                     objectName: "webReportsToggle"; text: webCard.vm && webCard.vm.enabled ? "إيقاف التشغيل التلقائي" : "تشغيل"
                     enabled: !!webCard.vm
@@ -5082,7 +5082,7 @@ ApplicationWindow {
             GoldPriceLabel {
                 Layout.fillWidth: true; wrapMode: Text.WordWrap
                 value: "لو الأيباد ما فتحش العنوان: تأكد إن Tailscale شغال على الاتنين، وإن Windows Firewall يسمح للبرنامج بالاتصالات الواردة على شبكة Tailscale. الخادم لا يستمع إلا على هذا الكمبيوتر وشبكة Tailscale الخاصة بك."
-                color: theme.textMuted; font.pixelSize: 11
+                color: theme.textMuted; font.pixelSize: theme.fontTableHeader
             }
         ]
     }
@@ -5105,7 +5105,7 @@ ApplicationWindow {
             GoldPriceLabel {
                 Layout.fillWidth: true; wrapMode: Text.WordWrap
                 value: "تعرض الرئيسية سعر الجنيه مقابل العملات المختارة من GoldTimo (الخطة المجانية). تستخدم نفس مفتاح GoldTimo المحفوظ أعلاه؛ الحد الأدنى للتحديث 10 دقائق لأن الخطة المجانية 100 طلب في الساعة لكل المفاتيح."
-                color: theme.textMuted; font.pixelSize: 11
+                color: theme.textMuted; font.pixelSize: theme.fontTableHeader
             },
             RowLayout {
                 Layout.fillWidth: true; layoutDirection: Qt.RightToLeft; spacing: 8
@@ -5176,7 +5176,7 @@ ApplicationWindow {
             GoldPriceLabel {
                 Layout.fillWidth: true; wrapMode: Text.WordWrap
                 value: "حدد لكل صنف وعيار أقل كمية تريد الاحتفاظ بها (قطع و/أو جرامات). تظهر الأصناف الأقل من حدها في «تنبيهات المخزون». لا يُطلب شيء تلقائيًا."
-                color: theme.textMuted; font.pixelSize: 11
+                color: theme.textMuted; font.pixelSize: theme.fontTableHeader
             },
             Repeater {
                 model: levels.vm ? levels.vm.levels : []
@@ -5232,7 +5232,7 @@ ApplicationWindow {
             GoldPriceLabel {
                 Layout.fillWidth: true; wrapMode: Text.WordWrap
                 value: "قيم إعدادية عامة للمحل (الاسم، الهاتف، رمز العملة…) تُستخدم في الواجهة والتقارير. كل تغيير يُسجَّل في سجل التدقيق باسمك، ولا يُحذف أي إعداد."
-                color: theme.textMuted; font.pixelSize: 11
+                color: theme.textMuted; font.pixelSize: theme.fontTableHeader
             },
             // The same login password the manager reviews ask for; the service checks it again, so this field is not the protection.
             RowLayout {
@@ -5276,7 +5276,7 @@ ApplicationWindow {
                             objectName: "settingKey_" + settingRow.modelData.key
                             Layout.fillWidth: true
                             value: settingRow.modelData.key + "  •  " + settingRow.modelData.type_text
-                            color: theme.textMuted; font.pixelSize: 10
+                            color: theme.textMuted; font.pixelSize: theme.fontCaption
                             elide: Text.ElideLeft
                         }
                     }
@@ -5311,13 +5311,13 @@ ApplicationWindow {
                         visible: settingRow.modelData.type === "JSON"
                         Layout.preferredWidth: 190
                         value: "قيمة JSON — لا تُعدَّل من هنا"
-                        color: theme.textMuted; font.pixelSize: 11
+                        color: theme.textMuted; font.pixelSize: theme.fontTableHeader
                     }
                     GoldPriceLabel {
                         visible: settingRow.modelData.public
                         Layout.preferredWidth: 44
                         value: "عام"
-                        color: theme.green; font.pixelSize: 11
+                        color: theme.green; font.pixelSize: theme.fontTableHeader
                     }
                     GoldPriceButton {
                         objectName: "settingSave_" + settingRow.modelData.key
@@ -5399,7 +5399,7 @@ ApplicationWindow {
                 GoldPriceInput {
                     id: providerUrl; objectName: "providerUrl"; Layout.fillWidth: true
                     Layout.maximumWidth: 300; Layout.preferredHeight: 34
-                    font.pixelSize: 11; inputMethodHints: Qt.ImhUrlCharactersOnly
+                    font.pixelSize: theme.fontTableHeader; inputMethodHints: Qt.ImhUrlCharactersOnly
                     text: "https://goldtimo.com/api/v1"
                 }
                 GoldPriceLabel { Layout.preferredWidth: 112; value: "مهلة الاتصال / ث" }
@@ -5434,7 +5434,7 @@ ApplicationWindow {
                 }
             },
             GoldPriceLabel {
-                Layout.fillWidth: true; font.pixelSize: 11; color: theme.textMuted
+                Layout.fillWidth: true; font.pixelSize: theme.fontTableHeader; color: theme.textMuted
                 value: "عند حفظ أكثر من مفتاح يتناوب عليها البرنامج ويستعمل التالي إذا رُفض أحدها. الاختبار يجرّب كل مفتاح ولا يعتمد أسعاراً."
             },
             Flow {
@@ -5482,20 +5482,20 @@ ApplicationWindow {
                         priceRows: testResultCard.testResult.display_prices || []
                     },
                     GoldPriceLabel {
-                        objectName: "providerTestTimestamp"; Layout.fillWidth: true; font.pixelSize: 11; color: theme.textMuted
+                        objectName: "providerTestTimestamp"; Layout.fillWidth: true; font.pixelSize: theme.fontTableHeader; color: theme.textMuted
                         value: "آخر تحديث: " + (testResultCard.testResult.provider_time_text || "—")
                     },
                     GoldPriceLabel {
-                        objectName: "providerTestSkew"; Layout.fillWidth: true; font.pixelSize: 11
+                        objectName: "providerTestSkew"; Layout.fillWidth: true; font.pixelSize: theme.fontTableHeader
                         color: testResultCard.testResult.passed === false ? theme.priceWarning : theme.textMuted
                         value: "فرق التوقيت بين الأسعار: " + (testResultCard.testResult.skew_text || "—") + " ثانية"
                     },
                     GoldPriceLabel {
-                        objectName: "providerTestCredential"; Layout.fillWidth: true; font.pixelSize: 11; color: theme.textMuted
+                        objectName: "providerTestCredential"; Layout.fillWidth: true; font.pixelSize: theme.fontTableHeader; color: theme.textMuted
                         value: "مصدر المفتاح: " + (testResultCard.testResult.credential_source_text || "—")
                     },
                     GoldPriceLabel {
-                        objectName: "providerTestKeys"; Layout.fillWidth: true; font.pixelSize: 11; color: theme.textMuted
+                        objectName: "providerTestKeys"; Layout.fillWidth: true; font.pixelSize: theme.fontTableHeader; color: theme.textMuted
                         visible: value.length > 0
                         value: testResultCard.testResult.keys_text || ""
                     }
@@ -5577,7 +5577,7 @@ ApplicationWindow {
                     objectName: "settingsSectionBar"
                     Layout.fillWidth: true; visible: settingsPageRoot.openSection !== ""; layoutDirection: Qt.RightToLeft; spacing: 10
                     GoldPriceLabel {
-                        Layout.fillWidth: true; color: theme.gold; font.pixelSize: 19; font.bold: true
+                        Layout.fillWidth: true; color: theme.gold; font.pixelSize: theme.fontPageTitle; font.bold: true
                         value: ({"gold": "مصدر أسعار الذهب", "printing": "الطباعة", "password": "كلمة المرور", "categories": "تصنيفات المصروفات والإيرادات", "theme": "المظهر", "webreports": "تقارير الأيباد"})[settingsPageRoot.openSection] || ""
                     }
                     GoldPriceButton { objectName: "settingsSectionBack"; text: "رجوع  ⁦Esc⁩"; onClicked: settingsPageRoot.leaveSection() }
@@ -5586,7 +5586,7 @@ ApplicationWindow {
                     Layout.fillWidth: true; visible: settingsPageRoot.openSection === ""; layoutDirection: Qt.RightToLeft; spacing: 10
                     GoldPriceLabel {
                         Layout.fillWidth: true; value: "الإعدادات والبيانات الأساسية"
-                        color: theme.gold; font.pixelSize: 19; font.bold: true
+                        color: theme.gold; font.pixelSize: theme.fontPageTitle; font.bold: true
                     }
                     GoldPriceButton { objectName: "settingsBack"; text: "←  الإدارة"; onClicked: root.currentPage = 10 }
                 }
@@ -5800,7 +5800,7 @@ ApplicationWindow {
                         color: theme.gold
 
                         font.family: "Cairo"
-                        font.pixelSize: 20
+                        font.pixelSize: theme.fontPageTitle
                         font.bold: true
                     }
 
@@ -5812,7 +5812,7 @@ ApplicationWindow {
                         color: theme.textMuted
 
                         font.family: "Cairo"
-                        font.pixelSize: 12
+                        font.pixelSize: theme.fontBody
                     }
                 }
 
@@ -5992,7 +5992,7 @@ ApplicationWindow {
                         color: theme.textMuted
 
                         font.family: "Cairo"
-                        font.pixelSize: 14
+                        font.pixelSize: theme.fontSection
 
                         Layout.alignment: Qt.AlignHCenter
                     }
@@ -6073,7 +6073,7 @@ ApplicationWindow {
                                         ? "⛔"
                                         : "🏭"
 
-                                    font.pixelSize: 17
+                                    font.pixelSize: theme.fontPageTitle
                                 }
                             }
 
@@ -6095,7 +6095,7 @@ ApplicationWindow {
                                         : theme.textPrimary
 
                                     font.family: "Cairo"
-                                    font.pixelSize: 14
+                                    font.pixelSize: theme.fontSection
                                     font.bold: true
                                 }
 
@@ -6110,7 +6110,7 @@ ApplicationWindow {
                                     color: theme.textMuted
 
                                     font.family: "Cairo"
-                                    font.pixelSize: 11
+                                    font.pixelSize: theme.fontTableHeader
                                 }
 
 
@@ -6127,7 +6127,7 @@ ApplicationWindow {
                                     color: theme.textDisabled
 
                                     font.family: "Cairo"
-                                    font.pixelSize: 10
+                                    font.pixelSize: theme.fontCaption
 
                                     elide: Text.ElideRight
 
@@ -6142,7 +6142,7 @@ ApplicationWindow {
                                 color: theme.textDisabled
 
                                 font.family: "Cairo"
-                                font.pixelSize: 10
+                                font.pixelSize: theme.fontCaption
                             }
 
 
@@ -6192,7 +6192,7 @@ ApplicationWindow {
                                 color: theme.gold
 
                                 font.family: "Cairo"
-                                font.pixelSize: 11
+                                font.pixelSize: theme.fontTableHeader
                             }
                         }
 
@@ -6261,7 +6261,7 @@ ApplicationWindow {
                         color: theme.gold
 
                         font.family: "Cairo"
-                        font.pixelSize: 20
+                        font.pixelSize: theme.fontPageTitle
                         font.bold: true
                     }
 
@@ -6273,7 +6273,7 @@ ApplicationWindow {
                         color: theme.textMuted
 
                         font.family: "Cairo"
-                        font.pixelSize: 12
+                        font.pixelSize: theme.fontBody
                     }
                 }
 
@@ -6460,7 +6460,7 @@ ApplicationWindow {
                         color: theme.textMuted
 
                         font.family: "Cairo"
-                        font.pixelSize: 14
+                        font.pixelSize: theme.fontSection
 
                         Layout.alignment: Qt.AlignHCenter
                     }
@@ -6476,7 +6476,7 @@ ApplicationWindow {
                         color: theme.textDisabled
 
                         font.family: "Cairo"
-                        font.pixelSize: 11
+                        font.pixelSize: theme.fontTableHeader
 
                         Layout.alignment: Qt.AlignHCenter
                     }
@@ -6557,7 +6557,7 @@ ApplicationWindow {
                                         ? "⛔"
                                         : "💍"
 
-                                    font.pixelSize: 17
+                                    font.pixelSize: theme.fontPageTitle
                                 }
                             }
 
@@ -6579,7 +6579,7 @@ ApplicationWindow {
                                         : theme.textPrimary
 
                                     font.family: "Cairo"
-                                    font.pixelSize: 14
+                                    font.pixelSize: theme.fontSection
                                     font.bold: true
                                 }
 
@@ -6594,7 +6594,7 @@ ApplicationWindow {
                                     color: theme.textMuted
 
                                     font.family: "Cairo"
-                                    font.pixelSize: 11
+                                    font.pixelSize: theme.fontTableHeader
                                 }
 
 
@@ -6611,7 +6611,7 @@ ApplicationWindow {
                                         : theme.textDisabled
 
                                     font.family: "Cairo"
-                                    font.pixelSize: 10
+                                    font.pixelSize: theme.fontCaption
                                 }
 
 
@@ -6628,7 +6628,7 @@ ApplicationWindow {
                                     color: theme.textDisabled
 
                                     font.family: "Cairo"
-                                    font.pixelSize: 10
+                                    font.pixelSize: theme.fontCaption
 
                                     elide: Text.ElideRight
 
@@ -6644,7 +6644,7 @@ ApplicationWindow {
                                 color: theme.textDisabled
 
                                 font.family: "Cairo"
-                                font.pixelSize: 10
+                                font.pixelSize: theme.fontCaption
                             }
 
 
@@ -6697,7 +6697,7 @@ ApplicationWindow {
                                 color: theme.gold
 
                                 font.family: "Cairo"
-                                font.pixelSize: 11
+                                font.pixelSize: theme.fontTableHeader
                             }
                         }
 
@@ -6771,7 +6771,7 @@ ApplicationWindow {
                     color: theme.gold
 
                     font.family: "Cairo"
-                    font.pixelSize: 20
+                    font.pixelSize: theme.fontPageTitle
                     font.bold: true
 
                     horizontalAlignment:
@@ -6788,7 +6788,7 @@ ApplicationWindow {
                     color: theme.textMuted
 
                     font.family: "Cairo"
-                    font.pixelSize: 12
+                    font.pixelSize: theme.fontBody
 
                     horizontalAlignment:
                         Text.AlignRight
@@ -6987,7 +6987,7 @@ ApplicationWindow {
                     color: theme.textMuted
 
                     font.family: "Cairo"
-                    font.pixelSize: 14
+                    font.pixelSize: theme.fontSection
 
                     Layout.alignment:
                         Qt.AlignHCenter
@@ -7081,7 +7081,7 @@ ApplicationWindow {
                                     : theme.gold
 
                                 font.family: "Cairo"
-                                font.pixelSize: 20
+                                font.pixelSize: theme.fontPageTitle
                                 font.bold: true
                             }
                         }
@@ -7108,7 +7108,7 @@ ApplicationWindow {
                                     : theme.textPrimary
 
                                 font.family: "Cairo"
-                                font.pixelSize: 14
+                                font.pixelSize: theme.fontSection
                                 font.bold: true
 
                                 horizontalAlignment:
@@ -7147,7 +7147,7 @@ ApplicationWindow {
                                     theme.textMuted
 
                                 font.family: "Cairo"
-                                font.pixelSize: 11
+                                font.pixelSize: theme.fontTableHeader
 
                                 horizontalAlignment:
                                     Text.AlignRight
@@ -7186,7 +7186,7 @@ ApplicationWindow {
                                     theme.textMuted
 
                                 font.family: "Cairo"
-                                font.pixelSize: 11
+                                font.pixelSize: theme.fontTableHeader
 
                                 horizontalAlignment:
                                     Text.AlignRight
@@ -7219,7 +7219,7 @@ ApplicationWindow {
                                     : theme.textDisabled
 
                                 font.family: "Cairo"
-                                font.pixelSize: 10
+                                font.pixelSize: theme.fontCaption
 
                                 horizontalAlignment:
                                     Text.AlignRight
@@ -7256,7 +7256,7 @@ ApplicationWindow {
                                 flat: true
                                 text: "🗑  حذف نهائي"
                                 font.family: "Cairo"
-                                font.pixelSize: 11
+                                font.pixelSize: theme.fontTableHeader
                                 contentItem: Label {
                                     text: deleteDisabledCategory.text; color: theme.red; font: deleteDisabledCategory.font
                                     horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
@@ -7274,7 +7274,7 @@ ApplicationWindow {
                             color: theme.gold
 
                             font.family: "Cairo"
-                            font.pixelSize: 11
+                            font.pixelSize: theme.fontTableHeader
                         }
                     }
 
@@ -7463,7 +7463,7 @@ ApplicationWindow {
                     color: theme.gold
 
                     font.family: "Cairo"
-                    font.pixelSize: 17
+                    font.pixelSize: theme.fontPageTitle
                     font.bold: true
                 }
 
@@ -7800,7 +7800,7 @@ ApplicationWindow {
                 color: theme.textDisabled
 
                 font.family: "Cairo"
-                font.pixelSize: 10
+                font.pixelSize: theme.fontCaption
 
                 wrapMode:
                     Text.WordWrap
@@ -7901,7 +7901,7 @@ ApplicationWindow {
                 flat: true
                 text: "🗑  حذف نهائي"
                 font.family: "Cairo"
-                font.pixelSize: 11
+                font.pixelSize: theme.fontTableHeader
                 contentItem: Label {
                     text: deleteCategoryButton.text; color: theme.red; font: deleteCategoryButton.font
                     horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
@@ -8014,7 +8014,7 @@ ApplicationWindow {
             color: theme.red
 
             font.family: "Cairo"
-            font.pixelSize: 17
+            font.pixelSize: theme.fontPageTitle
             font.bold: true
 
             horizontalAlignment:
@@ -8049,7 +8049,7 @@ ApplicationWindow {
             color: theme.textMuted
 
             font.family: "Cairo"
-            font.pixelSize: 11
+            font.pixelSize: theme.fontTableHeader
 
             wrapMode:
                 Text.WordWrap
@@ -8134,7 +8134,7 @@ ApplicationWindow {
                 color: theme.green
 
                 font.family: "Cairo"
-                font.pixelSize: 17
+                font.pixelSize: theme.fontPageTitle
                 font.bold: true
 
                 horizontalAlignment:
@@ -8243,7 +8243,7 @@ ApplicationWindow {
                 text: "🗑  حذف نهائي"
                 color: theme.red
                 font.family: "Cairo"
-                font.pixelSize: 17
+                font.pixelSize: theme.fontPageTitle
                 font.bold: true
                 horizontalAlignment: Text.AlignRight
             }
@@ -8368,7 +8368,7 @@ ApplicationWindow {
                 color: theme.textMuted
 
                 font.family: "Cairo"
-                font.pixelSize: 12
+                font.pixelSize: theme.fontBody
             }
 
 
@@ -8383,7 +8383,7 @@ ApplicationWindow {
                 color: summaryBox.accentColor
 
                 font.family: "Cairo"
-                font.pixelSize: 24
+                font.pixelSize: theme.fontNumber
                 font.bold: true
             }
         }
@@ -8453,7 +8453,7 @@ ApplicationWindow {
                 : theme.red
 
             font.family: "Cairo"
-            font.pixelSize: 12
+            font.pixelSize: theme.fontBody
 
             horizontalAlignment: Text.AlignRight
             verticalAlignment: Text.AlignVCenter
@@ -8490,7 +8490,7 @@ ApplicationWindow {
                 text: "منطقة الإجراءات الحساسة"
                 color: deleteZone.everUsed ? theme.textDisabled : theme.red
                 font.family: "Cairo"
-                font.pixelSize: 10
+                font.pixelSize: theme.fontCaption
                 horizontalAlignment: Text.AlignRight
             }
 
@@ -8501,7 +8501,7 @@ ApplicationWindow {
                 text: "لا يمكن الحذف النهائي لأن السجل استُخدم سابقًا."
                 color: theme.textMuted
                 font.family: "Cairo"
-                font.pixelSize: 10
+                font.pixelSize: theme.fontCaption
                 wrapMode: Text.WordWrap
                 horizontalAlignment: Text.AlignRight
             }
@@ -8515,7 +8515,7 @@ ApplicationWindow {
                 flat: true
                 text: "🗑  حذف نهائي"
                 font.family: "Cairo"
-                font.pixelSize: 11
+                font.pixelSize: theme.fontTableHeader
                 contentItem: Label {
                     text: deleteZoneButton.text; color: theme.red; font: deleteZoneButton.font
                     horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
@@ -8578,12 +8578,12 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 layoutDirection: Qt.RightToLeft
                 GoldPriceLabel { Layout.fillWidth: true; value: settingsCardRoot.title; color: theme.textMuted }
-                GoldPriceLabel { value: settingsCardRoot.value; color: settingsCardRoot.accentColor; font.pixelSize: 22; font.bold: true }
+                GoldPriceLabel { value: settingsCardRoot.value; color: settingsCardRoot.accentColor; font.pixelSize: theme.fontNumber; font.bold: true }
             }
             GoldPriceLabel {
                 objectName: settingsCardRoot.objectName + "Subtitle"
                 value: settingsCardRoot.subtitle; color: theme.textSecondary
-                font.pixelSize: 11; Layout.fillWidth: true
+                font.pixelSize: theme.fontTableHeader; Layout.fillWidth: true
                 wrapMode: Text.NoWrap; elide: Text.ElideLeft
             }
         }
@@ -8628,7 +8628,7 @@ ApplicationWindow {
             implicitHeight: 46; color: "transparent"
             RowLayout {
                 anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 18; layoutDirection: Qt.RightToLeft
-                GoldPriceLabel { Layout.fillWidth: true; value: settingsDialog.dialogTitle; color: theme.gold; font.pixelSize: 17; font.bold: true }
+                GoldPriceLabel { Layout.fillWidth: true; value: settingsDialog.dialogTitle; color: theme.gold; font.pixelSize: theme.fontPageTitle; font.bold: true }
                 GoldPriceButton { objectName: settingsDialog.objectName + "Close"; text: "✕  إغلاق"; onClicked: settingsDialog.close() }
             }
         }
@@ -8650,7 +8650,7 @@ ApplicationWindow {
         Connections { target: legacyVoidDialog.vm; ignoreUnknownSignals: true
                       function onVoided(number, count) { voidReason.text = ""; voidConfirm.checked = false; voidNumber.text = "" } }
         GoldPriceLabel {
-            Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.textMuted; font.pixelSize: 11
+            Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.textMuted; font.pixelSize: theme.fontTableHeader
             value: "للفواتير القديمة المنقولة من البرنامج القديم فقط (الفواتير الجديدة تُلغى بالعكس من تصحيح العمليات). القطع المباعة فيها ترجع للمخزون، ورصيد العميل لا يتغيّر (عدّله يدويًا لو لزم)."
         }
         RowLayout {
@@ -8677,7 +8677,7 @@ ApplicationWindow {
                     value: modelData.item + " عيار " + modelData.karat + " — " + modelData.weight + " جرام — " + modelData.barcode + (modelData.ok ? "  ← ترجع للمخزون" : "  ✕ لم تعد «مباعة»")
                 }
             }
-            GoldPriceLabel { Layout.fillWidth: true; color: theme.textMuted; font.pixelSize: 11; visible: !!legacyVoidDialog.vm && legacyVoidDialog.vm.info.oldGoldLines > 0
+            GoldPriceLabel { Layout.fillWidth: true; color: theme.textMuted; font.pixelSize: theme.fontTableHeader; visible: !!legacyVoidDialog.vm && legacyVoidDialog.vm.info.oldGoldLines > 0
                              value: legacyVoidDialog.vm && legacyVoidDialog.vm.info.oldGoldLines ? legacyVoidDialog.vm.info.oldGoldLines + " بند كسر: تاريخ فقط ولا يتحرك بسببه شيء." : "" }
             GoldPriceLabel { objectName: "legacyVoidBlocked"; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.red; font.bold: true; visible: !!legacyVoidDialog.vm && !!legacyVoidDialog.vm.info.blocked
                              value: "لا يمكن إلغاء هذه الفاتورة: فيها قطعة لم تعد «مباعة»." }
@@ -8710,7 +8710,7 @@ ApplicationWindow {
         Connections { target: scrapAdjustDialog.vm; ignoreUnknownSignals: true
                       function onAdjusted(movementId) { scrapAdjustGrams.text = ""; scrapAdjustReason.text = "" } }
         GoldPriceLabel {
-            Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.textMuted; font.pixelSize: 11
+            Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.textMuted; font.pixelSize: theme.fontTableHeader
             value: "يسجّل حركة تعديل باسمك وبسببها (لا يمسح أي حركة قديمة). النقص لا يزيد عن المتاح (غير المحجوز لمراجعة المدير)."
         }
         Repeater {
@@ -8771,7 +8771,7 @@ ApplicationWindow {
         Connections { target: claspStockDialog.vm; ignoreUnknownSignals: true
                       function onSaved() { claspGrams.text = ""; claspNote.text = "" } }
         GoldPriceLabel {
-            Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.textMuted; font.pixelSize: 11
+            Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.textMuted; font.pixelSize: theme.fontTableHeader
             value: "أي حاجة ملهاش باركود (قفل، دلاية، رفايع...) بتتحسب وزن بس لكل عيار. كل حركة بتتسجل باسمك وبنوعها/سببها، والنقص لا يزيد عن الرصيد."
         }
         Repeater {
@@ -8829,7 +8829,7 @@ ApplicationWindow {
             model: claspStockDialog.vm ? claspStockDialog.vm.recent : []
             delegate: GoldPriceLabel {
                 required property var modelData
-                Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.textMuted; font.pixelSize: 11
+                Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.textMuted; font.pixelSize: theme.fontTableHeader
                 value: modelData.at + " • " + modelData.kind + " " + modelData.delta + " جرام عيار " + modelData.karat + " • " + modelData.reason + " • " + modelData.user
             }
         }
@@ -8845,7 +8845,7 @@ ApplicationWindow {
         Connections { target: dayCloseDialog.vm; ignoreUnknownSignals: true
                       function onSaved() { dcCounted.text = ""; dcReason.text = ""; dcNote.text = "" } }
         GoldPriceLabel {
-            Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.textMuted; font.pixelSize: 11
+            Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.textMuted; font.pixelSize: theme.fontTableHeader
             value: "عدّ الكاش اللي في الدرج واكتبه. البرنامج بيقارنه بالرصيد المتوقع، ولو فيه فرق لازم تكتب سببه. الإقفال تسجيل بس: مفيش فلوس بتتحرك."
         }
         GoldPriceLabel { objectName: "dcExpected"; Layout.fillWidth: true; color: theme.textPrimary; font.bold: true
@@ -8856,7 +8856,7 @@ ApplicationWindow {
         }
         Repeater {
             model: dayCloseDialog.vm ? dayCloseDialog.vm.bankAccounts : []
-            delegate: GoldPriceLabel { required property var modelData; Layout.fillWidth: true; color: theme.textMuted; font.pixelSize: 11; value: "بنك/محفظة — " + modelData.name + ": " + modelData.text }
+            delegate: GoldPriceLabel { required property var modelData; Layout.fillWidth: true; color: theme.textMuted; font.pixelSize: theme.fontTableHeader; value: "بنك/محفظة — " + modelData.name + ": " + modelData.text }
         }
         GoldPriceLabel {
             objectName: "dcDrafts"
@@ -8891,7 +8891,7 @@ ApplicationWindow {
         }
         Repeater {
             model: dayCloseDialog.vm ? dayCloseDialog.vm.recent : []
-            delegate: GoldPriceLabel { required property var modelData; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.textMuted; font.pixelSize: 11; value: modelData.text }
+            delegate: GoldPriceLabel { required property var modelData; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.textMuted; font.pixelSize: theme.fontTableHeader; value: modelData.text }
         }
     }
 
@@ -8916,12 +8916,12 @@ ApplicationWindow {
         RowLayout {
             Layout.fillWidth: true; layoutDirection: Qt.RightToLeft; spacing: 8
             GoldPriceButton { objectName: "payrollNextMonth"; text: "◀"; enabled: !!payrollDialog.vm && !payrollDialog.vm.isCurrentMonth && !payrollDialog.vm.busy; onClicked: payrollDialog.vm.shiftMonth(1) }
-            GoldPriceLabel { objectName: "payrollMonth"; value: payrollDialog.vm ? "شهر " + payrollDialog.vm.month : ""; color: theme.gold; font.pixelSize: 16; font.bold: true }
+            GoldPriceLabel { objectName: "payrollMonth"; value: payrollDialog.vm ? "شهر " + payrollDialog.vm.month : ""; color: theme.gold; font.pixelSize: theme.fontSection; font.bold: true }
             GoldPriceButton { objectName: "payrollPrevMonth"; text: "▶"; enabled: !!payrollDialog.vm && !payrollDialog.vm.busy; onClicked: payrollDialog.vm.shiftMonth(-1) }
             Item { Layout.fillWidth: true }
         }
         GoldPriceLabel {
-            Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.textMuted; font.pixelSize: 11
+            Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.textMuted; font.pixelSize: theme.fontTableHeader
             value: "الصافي = المرتب + الحوافز − الجزاءات − خصم السلف. الصرف بيسحب الصافي من الحساب اللي تختاره (بند «مرتبات» لوحده، مش مصروف)، وبيتسجل مرة واحدة في الشهر لكل موظف."
         }
         GoldPriceLabel {
@@ -8944,7 +8944,7 @@ ApplicationWindow {
                          : payrollDialog.mode === "void" ? "إلغاء: " + (payrollDialog.target.text || "") : ""
                 }
                 GoldPriceLabel {
-                    Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.textMuted; font.pixelSize: 11
+                    Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.textMuted; font.pixelSize: theme.fontTableHeader
                     visible: payrollDialog.mode === "salary"
                     value: "المرتب ده بيسري من الشهر المعروض وبعده لحد ما تغيّره. مرتب شهر اتصرف بيفضل زي ما اتصرف."
                 }
@@ -9029,7 +9029,7 @@ ApplicationWindow {
                     anchors.fill: parent; anchors.margins: 10; spacing: 6
                     RowLayout {
                         Layout.fillWidth: true; layoutDirection: Qt.RightToLeft; spacing: 10
-                        GoldPriceLabel { value: modelData.name; color: theme.textPrimary; font.bold: true; font.pixelSize: 15 }
+                        GoldPriceLabel { value: modelData.name; color: theme.textPrimary; font.bold: true; font.pixelSize: theme.fontSection }
                         GoldPriceLabel { value: modelData.statusText; color: modelData.status === "PAID" ? theme.green : modelData.status === "NO_SALARY" ? theme.amber : theme.textSecondary }
                         Item { Layout.fillWidth: true }
                     }
@@ -9056,7 +9056,7 @@ ApplicationWindow {
                 required property var modelData
                 objectName: "payrollAdjustmentRow"
                 Layout.fillWidth: true; layoutDirection: Qt.RightToLeft; spacing: 8
-                GoldPriceLabel { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.textSecondary; font.pixelSize: 12; value: modelData.text }
+                GoldPriceLabel { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.textSecondary; font.pixelSize: theme.fontBody; value: modelData.text }
                 GoldPriceButton { objectName: "payrollVoid"; text: "إلغاء"; visible: modelData.canVoid; enabled: !payrollDialog.vm.busy; onClicked: payrollDialog.openForm("void", modelData) }
             }
         }
@@ -9159,7 +9159,7 @@ ApplicationWindow {
                         color: theme.gold
 
                         font.family: "Cairo"
-                        font.pixelSize: 17
+                        font.pixelSize: theme.fontPageTitle
                         font.bold: true
                     }
 
@@ -9197,7 +9197,7 @@ ApplicationWindow {
                     color: theme.textSecondary
 
                     font.family: "Cairo"
-                    font.pixelSize: 12
+                    font.pixelSize: theme.fontBody
 
                     horizontalAlignment:
                         Text.AlignRight
@@ -9218,7 +9218,7 @@ ApplicationWindow {
                         theme.textDisabled
 
                     font.family: "Cairo"
-                    font.pixelSize: 13
+                    font.pixelSize: theme.fontBodyStrong
 
                     horizontalAlignment:
                         TextInput.AlignRight
@@ -9233,7 +9233,7 @@ ApplicationWindow {
                     color: theme.textSecondary
 
                     font.family: "Cairo"
-                    font.pixelSize: 12
+                    font.pixelSize: theme.fontBody
 
                     horizontalAlignment:
                         Text.AlignRight
@@ -9251,7 +9251,7 @@ ApplicationWindow {
                     color: theme.textPrimary
 
                     font.family: "Cairo"
-                    font.pixelSize: 13
+                    font.pixelSize: theme.fontBodyStrong
 
                     horizontalAlignment:
                         TextInput.AlignRight
@@ -9266,7 +9266,7 @@ ApplicationWindow {
                     color: theme.textSecondary
 
                     font.family: "Cairo"
-                    font.pixelSize: 12
+                    font.pixelSize: theme.fontBody
 
                     horizontalAlignment:
                         Text.AlignRight
@@ -9463,7 +9463,7 @@ ApplicationWindow {
                     color: theme.gold
 
                     font.family: "Cairo"
-                    font.pixelSize: 17
+                    font.pixelSize: theme.fontPageTitle
                     font.bold: true
                 }
             }
@@ -9488,7 +9488,7 @@ ApplicationWindow {
                     color: theme.textDisabled
 
                     font.family: "Cairo"
-                    font.pixelSize: 10
+                    font.pixelSize: theme.fontCaption
 
                     horizontalAlignment:
                         Text.AlignRight
@@ -9503,7 +9503,7 @@ ApplicationWindow {
                     color: theme.textSecondary
 
                     font.family: "Cairo"
-                    font.pixelSize: 12
+                    font.pixelSize: theme.fontBody
 
                     horizontalAlignment:
                         Text.AlignRight
@@ -9520,7 +9520,7 @@ ApplicationWindow {
                     color: theme.textPrimary
 
                     font.family: "Cairo"
-                    font.pixelSize: 13
+                    font.pixelSize: theme.fontBodyStrong
 
                     horizontalAlignment:
                         TextInput.AlignRight
@@ -9535,7 +9535,7 @@ ApplicationWindow {
                     color: theme.textSecondary
 
                     font.family: "Cairo"
-                    font.pixelSize: 12
+                    font.pixelSize: theme.fontBody
 
                     horizontalAlignment:
                         Text.AlignRight
@@ -9551,7 +9551,7 @@ ApplicationWindow {
                     color: theme.textPrimary
 
                     font.family: "Cairo"
-                    font.pixelSize: 13
+                    font.pixelSize: theme.fontBodyStrong
 
                     horizontalAlignment:
                         TextInput.AlignRight
@@ -9566,7 +9566,7 @@ ApplicationWindow {
                     color: theme.textSecondary
 
                     font.family: "Cairo"
-                    font.pixelSize: 12
+                    font.pixelSize: theme.fontBody
 
                     horizontalAlignment:
                         Text.AlignRight
@@ -9889,7 +9889,7 @@ ApplicationWindow {
                     color: theme.gold
 
                     font.family: "Cairo"
-                    font.pixelSize: 17
+                    font.pixelSize: theme.fontPageTitle
                     font.bold: true
                 }
             }
@@ -10002,7 +10002,7 @@ ApplicationWindow {
                     color: theme.textDisabled
 
                     font.family: "Cairo"
-                    font.pixelSize: 10
+                    font.pixelSize: theme.fontCaption
 
                     horizontalAlignment:
                         Text.AlignRight
@@ -10249,7 +10249,7 @@ ApplicationWindow {
                     color: theme.gold
 
                     font.family: "Cairo"
-                    font.pixelSize: 17
+                    font.pixelSize: theme.fontPageTitle
                     font.bold: true
                 }
             }
@@ -10274,7 +10274,7 @@ ApplicationWindow {
                     color: theme.textDisabled
 
                     font.family: "Cairo"
-                    font.pixelSize: 10
+                    font.pixelSize: theme.fontCaption
 
                     horizontalAlignment:
                         Text.AlignRight
@@ -10558,7 +10558,7 @@ ApplicationWindow {
                 color: theme.red
 
                 font.family: "Cairo"
-                font.pixelSize: 17
+                font.pixelSize: theme.fontPageTitle
                 font.bold: true
 
                 horizontalAlignment:
@@ -10596,7 +10596,7 @@ ApplicationWindow {
                 color: theme.textMuted
 
                 font.family: "Cairo"
-                font.pixelSize: 11
+                font.pixelSize: theme.fontTableHeader
 
                 horizontalAlignment:
                     Text.AlignHCenter
@@ -10678,7 +10678,7 @@ ApplicationWindow {
                 color: theme.green
 
                 font.family: "Cairo"
-                font.pixelSize: 17
+                font.pixelSize: theme.fontPageTitle
                 font.bold: true
 
                 horizontalAlignment:
@@ -11028,7 +11028,7 @@ ApplicationWindow {
                             color: theme.gold
 
                             font.family: "Cairo"
-                            font.pixelSize: 18
+                            font.pixelSize: theme.fontPageTitle
                             font.bold: true
 
                             horizontalAlignment:
@@ -11045,7 +11045,7 @@ ApplicationWindow {
                             color: theme.textMuted
 
                             font.family: "Cairo"
-                            font.pixelSize: 10
+                            font.pixelSize: theme.fontCaption
 
                             horizontalAlignment:
                                 Text.AlignRight
@@ -11078,7 +11078,7 @@ ApplicationWindow {
                         color: theme.green
 
                         font.family: "Cairo"
-                        font.pixelSize: 12
+                        font.pixelSize: theme.fontBody
                         font.bold: true
 
                         horizontalAlignment:
@@ -11102,7 +11102,7 @@ ApplicationWindow {
                         color: theme.red
 
                         font.family: "Cairo"
-                        font.pixelSize: 12
+                        font.pixelSize: theme.fontBody
                         font.bold: true
 
                         horizontalAlignment:
@@ -11163,7 +11163,7 @@ ApplicationWindow {
                                 color: theme.textSecondary
 
                                 font.family: "Cairo"
-                                font.pixelSize: 12
+                                font.pixelSize: theme.fontBody
 
                                 horizontalAlignment:
                                     Text.AlignRight
@@ -11230,7 +11230,7 @@ ApplicationWindow {
                                 text: "مجموعة المورد *"
                                 color: theme.textSecondary
                                 font.family: "Cairo"
-                                font.pixelSize: 12
+                                font.pixelSize: theme.fontBody
                                 horizontalAlignment: Text.AlignRight
                             }
                             ComboBox {
@@ -11268,7 +11268,7 @@ ApplicationWindow {
                                 text: newInventoryItemDialog.currentGroup ? newInventoryItemDialog.currentGroup.detail : ""
                                 color: theme.textMuted
                                 font.family: "Cairo"
-                                font.pixelSize: 11
+                                font.pixelSize: theme.fontTableHeader
                                 horizontalAlignment: Text.AlignRight
                                 wrapMode: Text.WordWrap
                             }
@@ -11279,7 +11279,7 @@ ApplicationWindow {
                                 text: "لا توجد مجموعات موردين بانتظار الإدخال."
                                 color: theme.statusWarning
                                 font.family: "Cairo"
-                                font.pixelSize: 12
+                                font.pixelSize: theme.fontBody
                                 horizontalAlignment: Text.AlignRight
                             }
                             Label {
@@ -11287,7 +11287,7 @@ ApplicationWindow {
                                 text: "العيار من المورد والفئة من مصنعية المجموعة تلقائياً. تختفي المجموعة عند استكمال وزنها."
                                 color: theme.textMuted
                                 font.family: "Cairo"
-                                font.pixelSize: 11
+                                font.pixelSize: theme.fontTableHeader
                                 horizontalAlignment: Text.AlignRight
                                 wrapMode: Text.WordWrap
                             }
@@ -11329,7 +11329,7 @@ ApplicationWindow {
                                 color: theme.textSecondary
 
                                 font.family: "Cairo"
-                                font.pixelSize: 12
+                                font.pixelSize: theme.fontBody
 
                                 horizontalAlignment:
                                     Text.AlignRight
@@ -11377,7 +11377,7 @@ ApplicationWindow {
                                 color: theme.textSecondary
 
                                 font.family: "Cairo"
-                                font.pixelSize: 12
+                                font.pixelSize: theme.fontBody
 
                                 horizontalAlignment:
                                     Text.AlignRight
@@ -11435,7 +11435,7 @@ ApplicationWindow {
                                 color: theme.textSecondary
 
                                 font.family: "Cairo"
-                                font.pixelSize: 12
+                                font.pixelSize: theme.fontBody
 
                                 horizontalAlignment:
                                     Text.AlignRight
@@ -11458,7 +11458,7 @@ ApplicationWindow {
                                     theme.textDisabled
 
                                 font.family: "Cairo"
-                                font.pixelSize: 13
+                                font.pixelSize: theme.fontBodyStrong
 
                                 horizontalAlignment:
                                     TextInput.AlignRight
@@ -11482,7 +11482,7 @@ ApplicationWindow {
                                 color: theme.textSecondary
 
                                 font.family: "Cairo"
-                                font.pixelSize: 12
+                                font.pixelSize: theme.fontBody
 
                                 horizontalAlignment:
                                     Text.AlignRight
@@ -11534,7 +11534,7 @@ ApplicationWindow {
                                 color: theme.textSecondary
 
                                 font.family: "Cairo"
-                                font.pixelSize: 12
+                                font.pixelSize: theme.fontBody
 
                                 horizontalAlignment:
                                     Text.AlignRight
@@ -11604,7 +11604,7 @@ ApplicationWindow {
                                 color: theme.textSecondary
 
                                 font.family: "Cairo"
-                                font.pixelSize: 12
+                                font.pixelSize: theme.fontBody
 
                                 horizontalAlignment:
                                     Text.AlignRight
@@ -11677,7 +11677,7 @@ ApplicationWindow {
                                 color: theme.textSecondary
 
                                 font.family: "Cairo"
-                                font.pixelSize: 12
+                                font.pixelSize: theme.fontBody
 
                                 horizontalAlignment:
                                     Text.AlignRight
@@ -11745,7 +11745,7 @@ ApplicationWindow {
                                 color: theme.gold
 
                                 font.family: "Cairo"
-                                font.pixelSize: 13
+                                font.pixelSize: theme.fontBodyStrong
                                 font.bold: true
 
                                 horizontalAlignment:
@@ -11797,7 +11797,7 @@ ApplicationWindow {
 
                                 color: theme.amber
                                 font.family: "Cairo"
-                                font.pixelSize: 12
+                                font.pixelSize: theme.fontBody
                                 wrapMode: Text.WordWrap
 
                                 horizontalAlignment:
@@ -11829,7 +11829,7 @@ ApplicationWindow {
                                             theme.textSecondary
 
                                         font.family: "Cairo"
-                                        font.pixelSize: 12
+                                        font.pixelSize: theme.fontBody
 
                                         horizontalAlignment:
                                             Text.AlignRight
@@ -11880,7 +11880,7 @@ ApplicationWindow {
                                             theme.textSecondary
 
                                         font.family: "Cairo"
-                                        font.pixelSize: 12
+                                        font.pixelSize: theme.fontBody
 
                                         horizontalAlignment:
                                             Text.AlignRight
@@ -11953,7 +11953,7 @@ ApplicationWindow {
                                 color: theme.textMuted
 
                                 font.family: "Cairo"
-                                font.pixelSize: 10
+                                font.pixelSize: theme.fontCaption
 
                                 wrapMode:
                                     Text.WordWrap
@@ -11977,7 +11977,7 @@ ApplicationWindow {
                         color: theme.textSecondary
 
                         font.family: "Cairo"
-                        font.pixelSize: 12
+                        font.pixelSize: theme.fontBody
 
                         horizontalAlignment:
                             Text.AlignRight
@@ -12039,7 +12039,7 @@ ApplicationWindow {
                         color: theme.textDisabled
 
                         font.family: "Cairo"
-                        font.pixelSize: 10
+                        font.pixelSize: theme.fontCaption
 
                         horizontalAlignment:
                             Text.AlignRight
@@ -12056,7 +12056,7 @@ ApplicationWindow {
                         color: theme.statusWarning
 
                         font.family: "Cairo"
-                        font.pixelSize: 11
+                        font.pixelSize: theme.fontTableHeader
                         font.bold: true
                     }
 
@@ -12351,7 +12351,7 @@ ApplicationWindow {
                                     root.selectedInventoryItem.inventory_item_id
                                   )
                             color: theme.gold
-                            font.pixelSize: 20
+                            font.pixelSize: theme.fontPageTitle
                             font.bold: true
                             horizontalAlignment: Text.AlignRight
                         }
@@ -12367,7 +12367,7 @@ ApplicationWindow {
                                     root.selectedInventoryItem.karat_value
                                 )
                             color: theme.textSecondary
-                            font.pixelSize: 12
+                            font.pixelSize: theme.fontBody
                             horizontalAlignment: Text.AlignRight
                         }
                     }
@@ -12402,7 +12402,7 @@ ApplicationWindow {
                                 === "OLD_STOCK"
                                 ? theme.amber
                                 : theme.green
-                            font.pixelSize: 10
+                            font.pixelSize: theme.fontCaption
                             font.bold: true
                         }
                     }
@@ -12729,7 +12729,7 @@ ApplicationWindow {
                         text:
                             "عرض للقراءة فقط — التعديل والحركات ستكون إجراءات مستقلة."
                         color: theme.textDisabled
-                        font.pixelSize: 10
+                        font.pixelSize: theme.fontCaption
                         horizontalAlignment: Text.AlignRight
                     }
 
@@ -12801,7 +12801,7 @@ ApplicationWindow {
             Label {
                 Layout.fillWidth: true
                 text: "تعديل الصنف والعيار والفئة والمصنع — قطعة #" + root.selectedInventoryItem.inventory_item_id
-                color: theme.gold; font.bold: true; font.pixelSize: 15; font.family: "Cairo"
+                color: theme.gold; font.bold: true; font.pixelSize: theme.fontSection; font.family: "Cairo"
                 horizontalAlignment: Text.AlignRight
             }
             RowLayout {
@@ -12868,7 +12868,7 @@ ApplicationWindow {
                 }
             }
             Label {
-                Layout.fillWidth: true; wrapMode: Text.Wrap; font.family: "Cairo"; font.pixelSize: 11
+                Layout.fillWidth: true; wrapMode: Text.Wrap; font.family: "Cairo"; font.pixelSize: theme.fontTableHeader
                 color: theme.textMuted; horizontalAlignment: Text.AlignRight
                 text: "الباركود لا يتغير. لو الليبل مطبوع ببيانات قديمة أعد طباعته. لو القطعة جاية من الكسر وصحّحت وزنها، صحّح رصيد الكسر من الإدارة."
             }
@@ -12947,7 +12947,7 @@ ApplicationWindow {
             Label {
                 Layout.fillWidth: true
                 text: "إعادة القطعة " + (inventoryVM.historyPiece.itemNumber || "") + " للمخزون"
-                color: theme.gold; font.bold: true; font.pixelSize: 15; font.family: "Cairo"
+                color: theme.gold; font.bold: true; font.pixelSize: theme.fontSection; font.family: "Cairo"
                 horizontalAlignment: Text.AlignRight
             }
             Label {
@@ -13026,7 +13026,7 @@ ApplicationWindow {
             Label {
                 Layout.fillWidth: true
                 text: "تحويل القطعة #" + root.selectedInventoryItem.inventory_item_id + " إلى الكسر"
-                color: theme.gold; font.bold: true; font.pixelSize: 15; font.family: "Cairo"
+                color: theme.gold; font.bold: true; font.pixelSize: theme.fontSection; font.family: "Cairo"
                 horizontalAlignment: Text.AlignRight
             }
             Label {
@@ -13095,7 +13095,7 @@ ApplicationWindow {
             Label {
                 Layout.fillWidth: true
                 text: "تعديل باركود القطعة #" + root.selectedInventoryItem.inventory_item_id
-                color: theme.gold; font.bold: true; font.pixelSize: 15; font.family: "Cairo"
+                color: theme.gold; font.bold: true; font.pixelSize: theme.fontSection; font.family: "Cairo"
                 horizontalAlignment: Text.AlignRight
             }
             Label {
@@ -13174,7 +13174,7 @@ ApplicationWindow {
             Label {
                 Layout.fillWidth: true
                 text: "حذف " + inventoryRemoveDialog.ids.length + " قطعة من المخزون"
-                color: theme.gold; font.bold: true; font.pixelSize: 15; font.family: "Cairo"
+                color: theme.gold; font.bold: true; font.pixelSize: theme.fontSection; font.family: "Cairo"
                 horizontalAlignment: Text.AlignRight
             }
             Label {
@@ -13323,7 +13323,7 @@ ApplicationWindow {
                                 theme.gold
 
                             font.family: "Cairo"
-                            font.pixelSize: 18
+                            font.pixelSize: theme.fontPageTitle
                             font.bold: true
 
                             horizontalAlignment:
@@ -13341,7 +13341,7 @@ ApplicationWindow {
                                 theme.textMuted
 
                             font.family: "Cairo"
-                            font.pixelSize: 11
+                            font.pixelSize: theme.fontTableHeader
 
                             horizontalAlignment:
                                 Text.AlignRight
@@ -13407,7 +13407,7 @@ ApplicationWindow {
                             color: theme.textMuted
 
                             font.family: "Cairo"
-                            font.pixelSize: 10
+                            font.pixelSize: theme.fontCaption
 
                             horizontalAlignment:
                                 Text.AlignRight
@@ -13422,7 +13422,7 @@ ApplicationWindow {
                             color: theme.gold
 
                             font.family: "Cairo"
-                            font.pixelSize: 18
+                            font.pixelSize: theme.fontPageTitle
                             font.bold: true
 
                             horizontalAlignment:
@@ -13452,7 +13452,7 @@ ApplicationWindow {
                             color: theme.textMuted
 
                             font.family: "Cairo"
-                            font.pixelSize: 10
+                            font.pixelSize: theme.fontCaption
 
                             horizontalAlignment:
                                 Text.AlignRight
@@ -13467,7 +13467,7 @@ ApplicationWindow {
                             color: theme.green
 
                             font.family: "Cairo"
-                            font.pixelSize: 18
+                            font.pixelSize: theme.fontPageTitle
                             font.bold: true
 
                             horizontalAlignment:
@@ -13497,7 +13497,7 @@ ApplicationWindow {
                             color: theme.textMuted
 
                             font.family: "Cairo"
-                            font.pixelSize: 10
+                            font.pixelSize: theme.fontCaption
 
                             horizontalAlignment:
                                 Text.AlignRight
@@ -13515,7 +13515,7 @@ ApplicationWindow {
                                 : theme.textMuted
 
                             font.family: "Cairo"
-                            font.pixelSize: 18
+                            font.pixelSize: theme.fontPageTitle
                             font.bold: true
 
                             horizontalAlignment:
@@ -13545,7 +13545,7 @@ ApplicationWindow {
                             color: theme.textMuted
 
                             font.family: "Cairo"
-                            font.pixelSize: 10
+                            font.pixelSize: theme.fontCaption
 
                             horizontalAlignment:
                                 Text.AlignRight
@@ -13560,7 +13560,7 @@ ApplicationWindow {
                             color: theme.blue
 
                             font.family: "Cairo"
-                            font.pixelSize: 18
+                            font.pixelSize: theme.fontPageTitle
                             font.bold: true
 
                             horizontalAlignment:
@@ -13749,7 +13749,7 @@ ApplicationWindow {
                                         theme.textSecondary
 
                                     font.family: "Cairo"
-                                    font.pixelSize: 10
+                                    font.pixelSize: theme.fontCaption
 
                                     horizontalAlignment:
                                         Text.AlignRight
@@ -13771,7 +13771,7 @@ ApplicationWindow {
                                         : theme.amber
 
                                     font.family: "Cairo"
-                                    font.pixelSize: 10
+                                    font.pixelSize: theme.fontCaption
 
                                     horizontalAlignment:
                                         Text.AlignRight
@@ -13858,7 +13858,7 @@ ApplicationWindow {
                                         theme.textSecondary
 
                                     font.family: "Cairo"
-                                    font.pixelSize: 10
+                                    font.pixelSize: theme.fontCaption
 
                                     horizontalAlignment:
                                         Text.AlignRight
@@ -13885,7 +13885,7 @@ ApplicationWindow {
                                         : theme.amber
 
                                     font.family: "Cairo"
-                                    font.pixelSize: 10
+                                    font.pixelSize: theme.fontCaption
 
                                     horizontalAlignment:
                                         Text.AlignRight
@@ -14001,7 +14001,7 @@ ApplicationWindow {
                             theme.textMuted
 
                         font.family: "Cairo"
-                        font.pixelSize: 10
+                        font.pixelSize: theme.fontCaption
 
                         horizontalAlignment:
                             Text.AlignRight
@@ -14222,7 +14222,7 @@ ApplicationWindow {
                             color: theme.gold
 
                             font.family: "Cairo"
-                            font.pixelSize: 18
+                            font.pixelSize: theme.fontPageTitle
                             font.bold: true
 
                             horizontalAlignment:
@@ -14239,7 +14239,7 @@ ApplicationWindow {
                             color: theme.textMuted
 
                             font.family: "Cairo"
-                            font.pixelSize: 11
+                            font.pixelSize: theme.fontTableHeader
 
                             horizontalAlignment:
                                 Text.AlignRight
@@ -14518,7 +14518,7 @@ ApplicationWindow {
                                     color: theme.textSecondary
 
                                     font.family: "Cairo"
-                                    font.pixelSize: 10
+                                    font.pixelSize: theme.fontCaption
 
                                     horizontalAlignment:
                                         Text.AlignRight
@@ -14540,7 +14540,7 @@ ApplicationWindow {
                                     color: theme.textMuted
 
                                     font.family: "Cairo"
-                                    font.pixelSize: 9
+                                    font.pixelSize: theme.fontCaption
 
                                     horizontalAlignment:
                                         Text.AlignRight
@@ -14578,7 +14578,7 @@ ApplicationWindow {
                                         )
 
                                     font.family: "Cairo"
-                                    font.pixelSize: 10
+                                    font.pixelSize: theme.fontCaption
                                     font.bold: true
                                 }
                             }
@@ -14712,7 +14712,7 @@ ApplicationWindow {
                         color: theme.textDisabled
 
                         font.family: "Cairo"
-                        font.pixelSize: 10
+                        font.pixelSize: theme.fontCaption
 
                         horizontalAlignment:
                             Text.AlignRight
