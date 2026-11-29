@@ -66,5 +66,34 @@ class ChoiceAndProfitTests(unittest.TestCase):
         self.assertEqual(rules.choose(list(reversed(self.sheets)), datetime(2026, 1, 16), datetime(2026, 1, 31))[2], "SAME_SNAPSHOT")
 
 
+class NewCustomerDebtTests(unittest.TestCase):
+    """Owner 2026-11-29: only the customer debts that ENTERED from 1 Nov 2026 count as the shop's money."""
+
+    def test_an_old_balance_alone_counts_nothing_and_a_new_charge_counts_in_full(self):
+        self.assertEqual(rules.new_customer_debt(D("100"), []), D("0"))
+        self.assertEqual(rules.new_customer_debt(D("100"), [D("50")]), D("50"))
+        self.assertEqual(rules.new_customer_debt(D("0"), [D("100"), D("30")]), D("130"))
+
+    def test_a_payment_settles_the_older_debt_first_and_then_the_new_one(self):
+        self.assertEqual(rules.new_customer_debt(D("100"), [D("50"), D("-30")]), D("50"))       # the 30 paid the old 100
+        self.assertEqual(rules.new_customer_debt(D("100"), [D("50"), D("-120")]), D("30"))      # 100 old gone, 20 of the new paid
+        self.assertEqual(rules.new_customer_debt(D("0"), [D("100"), D("-40")]), D("60"))
+
+    def test_a_credit_the_customer_already_had_is_used_before_any_new_debt(self):
+        self.assertEqual(rules.new_customer_debt(D("-50"), [D("80")]), D("30"))
+        self.assertEqual(rules.new_customer_debt(D("-50"), [D("30")]), D("0"))
+
+    def test_an_overpayment_becomes_credit_and_never_a_negative_debt(self):
+        self.assertEqual(rules.new_customer_debt(D("0"), [D("10"), D("-30"), D("15")]), D("0"))   # 10 paid, 20 credit, the 15 charge eats the credit
+        self.assertEqual(rules.new_customer_debt(D("0"), [D("10"), D("-30"), D("25")]), D("5"))
+
+    def test_the_total_runs_per_customer_in_time_order(self):
+        rows = [{"customer_id": 1, "kind": "BASE", "amount": D("100"), "occurred_at": None, "id": None},
+                {"customer_id": 1, "kind": "TX", "amount": D("-30"), "occurred_at": datetime(2026, 11, 3), "id": 9},
+                {"customer_id": 1, "kind": "TX", "amount": D("50"), "occurred_at": datetime(2026, 11, 2), "id": 8},          # earlier than the payment although listed after it
+                {"customer_id": 2, "kind": "TX", "amount": D("40"), "occurred_at": datetime(2026, 11, 4), "id": 10}]
+        self.assertEqual(rules.new_customer_debts(rows), D("90"))                                   # customer 1: old 100, +50, then -30 pays the old one -> 50; customer 2: 40
+
+
 if __name__ == "__main__":
     unittest.main()

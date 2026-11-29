@@ -6,12 +6,14 @@ supplier gold) and the cash / bank balances in EGP. The profit of a period is th
 Supplier gold is SIGNED from the shop's point of view: the supplier ledger is positive when the shop OWES the supplier, so the shop position is minus its 21K equivalent
 (gold the suppliers hold for the shop counts as shop gold, gold the shop owes is subtracted). Every part is quantized once (0.001 g, ROUND_HALF_UP) and the total is the exact sum of the
 quantized parts. A gram whose assay is unknown is never inferred: it is kept apart in `unknown_grams` and is not in the total."""
+from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal, localcontext
 from services.shared_helpers import dec as _dec
 
 STEP = Decimal("0.001")
 MONEY_STEP = Decimal("0.01")
 PARTS = ("gold_shop_eq21", "gold_custody_eq21", "gold_intermediary_eq21", "gold_book_eq21", "gold_suppliers_eq21")
+NEW_DEBTS_FROM = datetime(2026, 11, 1)                                                              # owner 2026-11-29: only the customer debts that entered from 1 Nov 2026 count as the shop's money
 DEBTS = ("owed_customers_egp", "owed_suppliers_egp", "owed_marketer_egp")                     # migration 107: the money the shop OWES (positive EGP); NULL on a sheet taken before it
 
 
@@ -29,6 +31,37 @@ def suppliers_eq21(rows):
         context.prec = 50
         owed = sum((_dec(r["grams"]) * _dec(r["karat_value"]) / Decimal(21) for r in rows), Decimal(0))
     return _q(-owed)
+
+
+def new_customer_debt(base_balance, deltas):
+    """What ONE customer still owes the shop of the debt that ENTERED after the cut-off date (owner 2026-11-29: older balances are not counted as shop money).
+    `base_balance` = his ledger balance just before the cut-off (positive = he owed the shop, negative = the shop owed him); `deltas` = his later ledger amounts in time order (positive = more debt).
+    A credit he already had is used up first by a new charge; a payment settles the OLDER debt first (first in, first out) and only then the new one; a payment above both becomes his credit."""
+    old, credit, new = max(_dec(base_balance), Decimal(0)), max(-_dec(base_balance), Decimal(0)), Decimal(0)
+    for delta in deltas:
+        delta = _dec(delta)
+        if delta > 0:
+            used = min(credit, delta)
+            credit, new = credit - used, new + delta - used
+        elif delta < 0:
+            pay = -delta
+            from_old = min(old, pay)
+            old, pay = old - from_old, pay - from_old
+            from_new = min(new, pay)
+            new, pay = new - from_new, pay - from_new
+            credit += pay
+    return new
+
+
+def new_customer_debts(rows):
+    """The total of `new_customer_debt` over every customer. `rows` = the repository's ledger read: {customer_id, kind: 'BASE' (the balance before the cut-off) | 'TX', amount, occurred_at, id}."""
+    bases, moves = {}, {}
+    for r in rows:
+        if r["kind"] == "BASE":
+            bases[r["customer_id"]] = _dec(r["amount"])
+        else:
+            moves.setdefault(r["customer_id"], []).append((r["occurred_at"], int(r["id"]), _dec(r["amount"])))
+    return sum((new_customer_debt(bases.get(c, 0), [m[2] for m in sorted(moves.get(c, []))]) for c in set(bases) | set(moves)), Decimal(0))
 
 
 def debts_figures(debts):

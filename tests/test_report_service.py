@@ -1074,6 +1074,61 @@ class ProfitTests(Case):
         rows = [r["part"] for r in result["tables"][0]["rows"]]
         self.assertNotIn("الإجمالي (ذهب + فلوس بالذهب − الفلوس اللي علينا)", rows)
 
+    def test_a_sheet_without_stored_debts_takes_them_from_the_dated_ledgers(self):
+        # owner 2026-11-29 (production 9-29 Nov: +88.5 g "before the debts" while the customers' credit grew by 477,560 EGP): the opening sheet was taken before migration 107, so its debts are read from
+        # the ledgers AS OF the sheet's time. price 6,440: opening owed 12,880 = 2.000 g, closing owes 25,760 = 4.000 g -> 289.224 - 2.000
+        from unittest import mock
+        asked = []
+
+        def ledgers(repo, moment):
+            asked.append(moment)
+            return {"customers": D("12880"), "suppliers": D("0"), "marketer": D("0")}
+        FakeRepo.sheets = self.owed_sheets((None, None, None), (D("25760"), D("0"), D("0")))
+        with mock.patch.object(FakeRepo, "debts_as_of", ledgers, create=True):
+            result = self.service.run("profit", self.PERIOD)
+        values = self.totals(result)
+        self.assertEqual(values["ربح الذهب (مكافئ 21)"], "+287.224 جرام")
+        self.assertNotIn("ربح الذهب (مكافئ 21) — قبل خصم الفلوس اللي علينا", values)
+        self.assertEqual(len(asked), 1)                                                                     # only the sheet that stored no debts is read from the ledgers
+        self.assertEqual(asked[0], FakeRepo.sheets[0]["taken_at"])
+        head = next(t for t in result["totals"] if t["label"] == "ربح الذهب (مكافئ 21)")
+        self.assertIn("ديون جرد أول الفترة محسوبة من دفاتر", head["note"])
+        self.assertEqual(values["الفلوس اللي علينا — التغير"], "+12,880.00 ج")
+
+    def test_a_sheet_that_stored_its_debts_never_reads_the_ledgers(self):
+        from unittest import mock
+        FakeRepo.sheets = self.owed_sheets((D("12880"), D("0"), D("0")), (D("25760"), D("0"), D("0")))
+        with mock.patch.object(FakeRepo, "debts_as_of", lambda repo, moment: self.fail("the stored debts must be used"), create=True):
+            self.assertEqual(self.totals(self.service.run("profit", self.PERIOD))["ربح الذهب (مكافئ 21)"], "+287.224 جرام")
+
+    def test_the_customer_debts_that_entered_from_november_are_information_in_21k_grams_and_never_inside_the_profit(self):
+        # owner 2026-11-29: the rule stays gold + money as gold - what we owe. Price 6,440; the closing sheet (1 Nov 09:00) sees a new customer debt of 12,880 = 2.000 g, the opening sheet (1 Oct) none
+        from unittest import mock
+        asked = []
+
+        def ledger(repo, moment, since):
+            asked.append((moment, since))
+            return [{"customer_id": 1, "kind": "BASE", "amount": D("500"), "occurred_at": None, "id": None},
+                    {"customer_id": 1, "kind": "TX", "amount": D("12880"), "occurred_at": datetime(2026, 11, 1, 8), "id": 1}]
+        with mock.patch.object(FakeRepo, "customer_ledger_since", ledger, create=True):
+            result = self.service.run("profit", self.PERIOD)
+        values = self.totals(result)
+        self.assertEqual(values["ربح الذهب (مكافئ 21)"], "+289.224 جرام")                                  # the same profit as without the debts: they are not in it
+        self.assertEqual((values["أول الفترة (بعد خصم الفلوس اللي علينا)"], values["آخر الفترة (بعد خصم الفلوس اللي علينا)"]), ("4,935.714 جرام", "5,224.938 جرام"))
+        info = next(t for t in result["totals"] if t["label"] == "ديون العملاء لنا (من 1 نوفمبر 2026) — للمعلومية")
+        self.assertEqual(info["value"], "2.000 جرام عيار 21")
+        self.assertIn("أول 0.000 → آخر 2.000 جرام", info["note"])
+        self.assertIn("0.00 → 12,880.00 ج", info["note"])
+        self.assertIn("لا تدخل في الربح", info["note"])
+        self.assertEqual(len(asked), 1)                                                             # the October sheet is before the cut-off: no ledger read, nothing counted
+        self.assertEqual(asked[0][1], datetime(2026, 11, 1))
+        parts = {r["part"]: r for r in result["tables"][0]["rows"]}
+        row = parts["للمعلومية فقط (خارج الإجمالي): ديون العملاء لنا من 1 نوفمبر 2026 بالذهب عيار 21"]
+        self.assertEqual((row["opening"], row["closing"], row["change"]), (D("0.000"), D("2.000"), D("2.000")))
+        self.assertEqual(parts["الإجمالي (ذهب + فلوس بالذهب − الفلوس اللي علينا)"]["change"], D("289.224"))            # the total row does not contain it
+        rows = list(parts)
+        self.assertLess(rows.index("الإجمالي (ذهب + فلوس بالذهب − الفلوس اللي علينا)"), rows.index("للمعلومية فقط (خارج الإجمالي): ديون العملاء لنا من 1 نوفمبر 2026 بالذهب عيار 21"))
+
     def test_gold_sold_for_cash_is_no_profit_and_no_loss(self):
         # 10 g of 21K leave the shop and exactly their price at the sell price comes in as cash: the gold falls, the profit stays zero.
         base = FakeRepo.position_snapshots(FakeRepo())

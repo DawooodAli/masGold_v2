@@ -135,6 +135,24 @@ class ReportRepository(InvoiceAmountReads, PriceSeriesReads, BaseRepository):
         """Every stocktaking sheet (migration 067), oldest first (ONE statement; the list stays small: one per day)."""
         return self._fetch_all("SELECT * FROM position_snapshots ORDER BY taken_at, id")
 
+    def customer_ledger_since(self, moment, since):
+        """The customers' ledger as the receivable rule needs it, ONE read-only statement: per customer the balance just before `since` (kind BASE) and every later row up to `moment` (kind TX).
+        The rule itself (`position_snapshot_rules.new_customer_debts`) is pure."""
+        return self._fetch_all(
+            "SELECT customer_id, 'BASE' AS kind, SUM(amount_delta) AS amount, NULL AS occurred_at, NULL AS id FROM customer_transactions WHERE occurred_at < %s AND occurred_at <= %s GROUP BY customer_id "
+            "UNION ALL SELECT customer_id, 'TX', amount_delta, occurred_at, id FROM customer_transactions WHERE occurred_at >= %s AND occurred_at <= %s", (since, moment, since, moment))
+
+    def debts_as_of(self, moment):
+        """The money the shop OWED at `moment`, read from the append-only ledgers (the same three parts as `PositionSnapshotRepository.debts`, but only the rows dated up to the moment):
+        customers' credit (negative customer balances), the NET supplier making account (a net credit of the suppliers counts as zero) and a marketer's negative cash balance. Used for a stocktaking
+        sheet taken before migration 107, which stored no debts (owner 2026-11-29: the ledgers are dated and never rewritten, so this is the real figure, not an estimate). READ ONLY."""
+        row = self._fetch_one(
+            "SELECT (SELECT COALESCE(-SUM(CASE WHEN b < 0 THEN b END), 0) FROM (SELECT SUM(amount_delta) AS b FROM customer_transactions WHERE occurred_at <= %s GROUP BY customer_id) c) AS customers, "
+            "(SELECT GREATEST(COALESCE(SUM(amount_delta), 0), 0) FROM supplier_making_movements WHERE occurred_at <= %s) AS suppliers, "
+            "(SELECT COALESCE(-SUM(b), 0) FROM (SELECT SUM(amount_delta) AS b FROM marketer_cash_movements WHERE created_at <= %s GROUP BY party_id HAVING SUM(amount_delta) < 0) m) AS marketer",
+            (moment, moment, moment))                                  # ONE statement; the three tables exist wherever the snapshots do (034, 055 < 067)
+        return {"customers": row["customers"], "suppliers": row["suppliers"], "marketer": row["marketer"]}
+
     # ------------------------------------------------------------------ gold price indicators (daily prices: the live quotes and the imported history of the old shop)
     # ------------------------------------------------------------------ the physical gold movement report (sales of pieces by type, customer scrap purchases)
     def gold_sold_pieces(self, start, end_exclusive):

@@ -483,17 +483,33 @@ class ReportService:
         return {"money": money, "price": price, "money_gold": as_gold, "total": None if as_gold is None else _dec(sheet["gold_total_eq21"]) + as_gold}
 
     @staticmethod
-    def _with_debts(sheet, price_of):
+    def _with_debts(sheet, price_of, repo=None):
         """`_with_money` PLUS the money the shop owes (owner 2026-11-24: «ربح الذهب» must take away the money we owe: customers' credit, the suppliers' making account, a marketer's negative cash).
         Adds {debts (EGP), debts_gold (debts / the same SHOP_SELL 21K price, 0.001 HALF_UP), total = gold + money_gold - debts_gold}. A sheet taken before migration 107 recorded no debts (NULL): debts,
         debts_gold and total are None - never a zero - so the profit that needs it is «غير متاح»; `gross_total` keeps the figure without the debts for information."""
         base = ReportService._with_money(sheet, price_of)
         columns = [sheet.get(key) for key in snapshot_math.DEBTS]
+        rebuilt = False
+        ledger_debts = getattr(repo, "debts_as_of", None) if repo is not None else None
+        if any(v is None for v in columns) and callable(ledger_debts):
+            # owner 2026-11-29: a sheet taken before migration 107 stored no debts, which made the whole period "before the debts" and the profit absurd (the customers' credit that grew in the period
+            # counted as profit). The ledgers are dated and append-only, so the debts AT THE SHEET'S TIME are read from them: a real figure, never a zero and never an estimate.
+            found = snapshot_math.debts_figures(ledger_debts(sheet["taken_at"]))
+            columns, rebuilt = [found[key] for key in snapshot_math.DEBTS], True
         debts = None if any(v is None for v in columns) else sum((_dec(v) for v in columns), Decimal(0))
         price = base["price"]
         debts_gold = None if debts is None or price is None or price <= 0 else (debts / price).quantize(Decimal("0.001"), rounding=ROUND_HALF_UP)
         total = None if base["total"] is None or debts_gold is None else base["total"] - debts_gold
-        return {**base, "debts": debts, "debts_gold": debts_gold, "gross_total": base["total"], "total": total}
+        # owner 2026-11-29 (corrected the same day): the customers' debts that ENTERED from 1 Nov 2026 are shown as INFORMATION in 21K grams and are NOT inside the total (the rule stays
+        # gold + money as gold - what we owe). Read from the dated ledger at the sheet's time for EVERY sheet; a repository without the read, or a sheet before the cut-off, gives 0.
+        receivable = receivable_gold = None
+        ledger_since = getattr(repo, "customer_ledger_since", None) if repo is not None else None
+        if callable(ledger_since):
+            receivable = Decimal("0.00")                                                            # a sheet before the cut-off: no debt has entered yet
+            if sheet["taken_at"] >= snapshot_math.NEW_DEBTS_FROM:
+                receivable = snapshot_math.new_customer_debts(ledger_since(sheet["taken_at"], snapshot_math.NEW_DEBTS_FROM)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            receivable_gold = None if price is None or price <= 0 else (receivable / price).quantize(Decimal("0.001"), rounding=ROUND_HALF_UP)
+        return {**base, "debts": debts, "debts_gold": debts_gold, "gross_total": base["total"], "total": total, "debts_rebuilt": rebuilt, "receivable": receivable, "receivable_gold": receivable_gold}
 
     def _profit(self, repo, gate, filters, start, end):
         """The owner's definition (2026-11-12, replacing the gold-only figure): profit = how much the shop's gold GREW over the period, in 21K-equivalent grams, where the shop's gold is the
@@ -506,7 +522,8 @@ class ReportService:
         opening, closing, problem = snapshot_math.choose(sheets, start, end)
         meaning = ["ربح الذهب = (ذهب آخر الفترة + فلوسها بالذهب − الفلوس اللي علينا بالذهب) − (ذهب أول الفترة + فلوسها بالذهب − الفلوس اللي علينا بالذهب)، بجرام مكافئ عيار 21. الذهب: مخزون + كسر + سبائك + عهدة السوق + ذهب المسوقجية + ذهب الموردين (لنا موجب وعلينا سالب).",
                    "الفلوس بالذهب = (الكاش + البنوك) ÷ سعر بيع المحل لعيار 21 في يوم الجرد؛ فبيع ذهب بكاش أو شراء ذهب بكاش لا يظهر ربحًا أو خسارة لوحده.",
-                   "الفلوس اللي علينا = رصيد العملاء «للعميل» + مصنعية الموردين المستحقة (صافي) + رصيد المسوقجي السالب؛ تُحوَّل لذهب بنفس سعر بيع 21 وتُخصم. تُسجَّل في كل جرد جديد؛ والجرد القديم (قبل تسجيلها) لا يُحسب له ربح بل «غير متاح».",
+                   "الفلوس اللي علينا = رصيد العملاء «للعميل» + مصنعية الموردين المستحقة (صافي) + رصيد المسوقجي السالب؛ تُحوَّل لذهب بنفس سعر بيع 21 وتُخصم. تُسجَّل في كل جرد جديد؛ والجرد القديم (قبل تسجيلها) تُحسب ديونه من دفاتر الحسابات حتى وقت الجرد.",
+                   "ديون العملاء لنا (للمعلومية فقط، لا تدخل في الربح): ما بقي على العملاء من الديون التي دخلت من أول نوفمبر 2026 فقط (الأرصدة الأقدم لا تُحسب)؛ يُسدَّد الأقدم أولًا وأي رصيد دائن للعميل يُستهلك قبل أي دين جديد. تُقرأ من دفتر العملاء المؤرَّخ عند وقت كل جرد وتُحوَّل لذهب عيار 21 بنفس سعر بيع 21.",
                    "الأرقام من لقطات الرصيد (جرد يُحفظ أول فتح للبرنامج كل يوم)، وليست إعادة حساب لتاريخ قديم. تغير الذهب الفعلي بدون الفلوس ظاهر لوحده للمعلومية."]
         notes = {"NO_SNAPSHOT": "لا توجد لقطات رصيد: سجّل الرصيد الافتتاحي من الإعدادات.", "NO_CLOSING": "لا توجد لقطة تغطي نهاية هذه الفترة.",
                  "SAME_SNAPSHOT": "يوجد جرد واحد فقط لهذه الفترة، فلا يمكن قياس الفرق: اختر فترة أطول أو خذ لقطة جديدة."}
@@ -521,13 +538,19 @@ class ReportService:
         grams_text = lambda v: f"{v:+,.3f} جرام" if v else "0.000 جرام"
         money_text = lambda v: f"{v:+,.2f} ج" if v else "0.00 ج"
         price_of = self._sell21_prices(repo)
-        first, last = self._with_debts(opening, price_of), self._with_debts(closing, price_of)
+        first, last = self._with_debts(opening, price_of, repo), self._with_debts(closing, price_of, repo)
         if first["total"] is not None and last["total"] is not None:
             change = last["total"] - first["total"]
-            headline = [total("ربح الذهب (مكافئ 21)", grams_text(change), "text", f"ذهب + فلوس بالذهب − الفلوس اللي علينا: من جرد {day(opening)} إلى جرد {day(closing)}{early}", "profit", tone="receivable" if change >= 0 else "payable"),
+            from_ledgers = " و".join(name for name, sheet in (("أول", first), ("آخر", last)) if sheet["debts_rebuilt"])
+            ledger_note = f" • ديون جرد {from_ledgers} الفترة محسوبة من دفاتر العملاء والموردين حتى وقت الجرد (الجرد نفسه سُجّل قبل تسجيل الديون)" if from_ledgers else ""
+            info = first["receivable_gold"] is not None and last["receivable_gold"] is not None
+            headline = [total("ربح الذهب (مكافئ 21)", grams_text(change), "text", f"ذهب + فلوس بالذهب − الفلوس اللي علينا: من جرد {day(opening)} إلى جرد {day(closing)}{early}{ledger_note}", "profit", tone="receivable" if change >= 0 else "payable"),
                         total("أول الفترة (بعد خصم الفلوس اللي علينا)", f"{first['total']:,.3f} جرام", "text", f"جرد {day(opening)} • سعر بيع 21 {first['price']:,.0f}", "ends"),
                         total("آخر الفترة (بعد خصم الفلوس اللي علينا)", f"{last['total']:,.3f} جرام", "text", f"جرد {day(closing)} • سعر بيع 21 {last['price']:,.0f}", "ends"),
                         total("الفلوس اللي علينا — التغير", money_text(last["debts"] - first["debts"]), "text", f"أول {first['debts']:,.2f} → آخر {last['debts']:,.2f} ج (عملاء + موردين + مسوقجي)", "ends")]
+            if info:
+                headline.append(total("ديون العملاء لنا (من 1 نوفمبر 2026) — للمعلومية", f"{last['receivable_gold']:,.3f} جرام عيار 21", "text",
+                                      f"أول {first['receivable_gold']:,.3f} → آخر {last['receivable_gold']:,.3f} جرام • {first['receivable']:,.2f} → {last['receivable']:,.2f} ج (المتبقي من الديون اللي دخلت من أول نوفمبر 2026، السداد يخصم من الأقدم) • لا تدخل في الربح", "ends"))
         elif first["gross_total"] is not None and last["gross_total"] is not None:
             # owner 2026-11-25: the debts are recorded from the first sheet taken after migration 107; an older boundary sheet has none and is NOT estimated -> the period shows the change BEFORE the debts, named so
             missing = " و".join(name for name, sheet in (("أول", first), ("آخر", last)) if sheet["total"] is None)
@@ -546,8 +569,10 @@ class ReportService:
         if first["money_gold"] is not None and last["money_gold"] is not None:
             rows.append({"part": "الفلوس بالذهب (كاش + بنوك ÷ سعر بيع 21)", "opening": first["money_gold"], "closing": last["money_gold"], "change": last["money_gold"] - first["money_gold"]})
             if first["total"] is not None and last["total"] is not None:
-                rows += [{"part": "الفلوس اللي علينا بالذهب (عملاء + موردين + مسوقجي ÷ سعر بيع 21)", "opening": -first["debts_gold"], "closing": -last["debts_gold"], "change": first["debts_gold"] - last["debts_gold"]},
-                         {"part": "الإجمالي (ذهب + فلوس بالذهب − الفلوس اللي علينا)", "opening": first["total"], "closing": last["total"], "change": last["total"] - first["total"]}]
+                rows.append({"part": "الفلوس اللي علينا بالذهب (عملاء + موردين + مسوقجي ÷ سعر بيع 21)", "opening": -first["debts_gold"], "closing": -last["debts_gold"], "change": first["debts_gold"] - last["debts_gold"]})
+                rows.append({"part": "الإجمالي (ذهب + فلوس بالذهب − الفلوس اللي علينا)", "opening": first["total"], "closing": last["total"], "change": last["total"] - first["total"]})
+                if first["receivable_gold"] is not None and last["receivable_gold"] is not None:
+                    rows.append({"part": "للمعلومية فقط (خارج الإجمالي): ديون العملاء لنا من 1 نوفمبر 2026 بالذهب عيار 21", "opening": first["receivable_gold"], "closing": last["receivable_gold"], "change": last["receivable_gold"] - first["receivable_gold"]})
         unknown = _dec(closing.get("unknown_grams") or 0)
         if unknown:
             rows.append({"part": "جرامات بعيار غير معلوم (خارج الإجمالي)", "opening": _dec(opening.get("unknown_grams") or 0), "closing": unknown, "change": unknown - _dec(opening.get("unknown_grams") or 0)})
@@ -1382,7 +1407,7 @@ class ReportService:
                 opening, closing, problem = snapshot_math.choose(sheets, a, b)
                 if problem:
                     return None
-                first, last = self._with_debts(opening, price_of), self._with_debts(closing, price_of)
+                first, last = self._with_debts(opening, price_of, repo), self._with_debts(closing, price_of, repo)
                 return None if first["total"] is None or last["total"] is None else last["total"] - first["total"]
             profit_now, profit_before = gold_profit(start, end), gold_profit(previous_start, start)
             if profit_before is not None:
