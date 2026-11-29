@@ -69,6 +69,42 @@ class DashboardRepository(InvoiceAmountReads, PriceSeriesReads, BaseRepository):
             ORDER BY k.karat_value
             """)
 
+    def sold_grams_by_karat(self, days):
+        """Grams of INVENTORY pieces SOLD per karat over the last `days` days including today: only `SELL_INVENTORY` lines whose piece is still SOLD (a piece that came back through a Return or an Exchange is no
+        longer a sale of the stock), fully reversed invoices left out. Scrap sales (F7), unidentified (F5) and clasp sales do not come out of the inventory stock, so they are not counted. Morning brief: the stock cover."""
+        return self._fetch_all(
+            """
+            SELECT k.karat_value, COALESCE(SUM(l.weight_grams), 0) AS grams
+            FROM invoice_lines l
+            JOIN invoices i ON i.id = l.invoice_id
+            JOIN karats k ON k.id = l.karat_id
+            JOIN inventory_items ii ON ii.id = l.inventory_item_id AND ii.inventory_status = 'SOLD'
+            WHERE i.invoice_status = 'FINALIZED' AND i.invoice_date >= CURDATE() - INTERVAL %s DAY AND i.invoice_date < CURDATE() + INTERVAL 1 DAY
+              AND l.line_type = 'SELL_INVENTORY'
+              AND NOT EXISTS (SELECT 1 FROM transaction_corrections c WHERE c.source_type = 'INVOICE' AND c.source_id = i.id AND c.correction_type = 'FULL_REVERSAL')
+            GROUP BY k.karat_value
+            ORDER BY k.karat_value
+            """, (int(days) - 1,))
+
+    def last_old_gold_out_days(self):
+        """Per karat: days since the scrap last LEFT the shop (None when that karat never did): manufacturing, a sale (market, F7, exchange replacement), a market-trip custody issue or a supplier settlement.
+        Types are resolved by CODE; a reversal, an adjustment, a karat conversion or a return to stock is not the scrap moving. Morning brief: scrap that does not move."""
+        return self._fetch_all(
+            """
+            SELECT k.karat_value, DATEDIFF(CURDATE(), MAX(og.occurred_at)) AS days
+            FROM karats k
+            LEFT JOIN old_gold_movements og ON og.karat_id = k.id AND og.balance_effect = 'COUNTED' AND og.weight_delta_grams < 0
+                 AND og.movement_type_id IN (SELECT t.id FROM old_gold_movement_types t
+                                             WHERE t.code IN ('MANUFACTURE_OUT', 'MARKET_SALE_OUT', 'INVOICE_SALE_OUT', 'EXCHANGE_REPLACEMENT_OUT', 'TRIP_CUSTODY_OUT', 'SUPPLIER_GOLD_SETTLEMENT_OUT'))
+            GROUP BY k.karat_value
+            ORDER BY k.karat_value
+            """)
+
+    def sales_history_days(self):
+        """Calendar days of sales history INCLUDING today (first FINALIZED invoice today = 1; None without any): how many days stand behind an average, the same days the sold-grams window counts."""
+        row = self._fetch_one("SELECT DATEDIFF(CURDATE(), MIN(i.invoice_date)) + 1 AS days FROM invoices i WHERE i.invoice_status = 'FINALIZED'")
+        return None if not row or row.get("days") is None else int(row["days"])
+
     def sales_by_day(self, days=14):
         """The sale value (EGP, invoice sell_total) of each of the last `days` days including today, fully reversed invoices left out. Days without a sale are simply absent."""
         return self._fetch_all(

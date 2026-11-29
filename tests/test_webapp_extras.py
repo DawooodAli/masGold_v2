@@ -396,3 +396,75 @@ class SettleAttentionActivityTests(unittest.TestCase):
             with self.assertRaises(ApiError) as denied:
                 self.api.extras.activity(self.token, {})
         self.assertEqual(denied.exception.status, 403)
+
+
+class MorningBriefEndpointTests(unittest.TestCase):
+    """/api/brief (owner 2026-11-29): the service payload for the session user, cached per user, never a 500. A fake service only."""
+
+    PAYLOAD = {"signals": [{"key": "price_move", "severity": 2, "tone": "payable", "title": "حركة السعر", "text": "نص", "module": ""}], "headlines": [], "message": "", "disclaimer": "إرشاد"}
+
+    def setUp(self):
+        outer = self
+        outer.calls, outer.fail = [], None
+
+        class FakeBrief:
+            def __init__(self, session):
+                self.session = session
+
+            def brief(self, *, _expected_actor=None):
+                outer.calls.append((self.session, _expected_actor))
+                if outer.fail:
+                    raise outer.fail
+                return dict(outer.PAYLOAD)
+
+        patcher = mock.patch("webapp.extras.MorningBriefService", FakeBrief)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.api = make_api(OWNER)
+        self.token = self.api.login("admin", "secret")
+
+    def test_brief_returns_the_service_payload_for_the_session_user(self):
+        data = self.api.extras.brief(self.token)
+        self.assertEqual(data["signals"][0]["key"], "price_move")
+        session, actor = self.calls[0]
+        entry = self.api._entry(self.token)
+        self.assertIs(session, entry.session)
+        self.assertEqual(actor, entry.session.current_actor())                 # the actor is the session user, nothing from the request
+
+    def test_brief_failure_returns_the_message_not_a_500(self):
+        self.fail = RuntimeError("boom")
+        data = self.api.extras.brief(self.token)
+        self.assertEqual((data["signals"], data["headlines"], data["message"]), ([], [], "تعذر إعداد الملخص الآن."))
+
+    def test_brief_refused_for_a_stale_session_is_a_403(self):
+        self.fail = PermissionError("انتهت جلسة الدخول.")
+        with self.assertRaises(ApiError) as denied:
+            self.api.extras.brief(self.token)
+        self.assertEqual(denied.exception.status, 403)
+
+    def test_brief_is_cached_per_user_and_forgotten_by_the_refresh_button(self):
+        self.api.extras.brief(self.token)
+        self.api.extras.brief(self.token)
+        self.assertEqual(len(self.calls), 1)
+        self.api.extras.forget(self.token)
+        self.api.extras.brief(self.token)
+        self.assertEqual(len(self.calls), 2)
+
+    def test_a_degraded_brief_is_returned_but_never_cached(self):
+        self.PAYLOAD = dict(self.PAYLOAD, message="تعذر إعداد الملخص الآن.")
+        first = self.api.extras.brief(self.token)
+        self.assertEqual(first["message"], "تعذر إعداد الملخص الآن.")
+        self.PAYLOAD = dict(self.PAYLOAD, message="")
+        self.assertEqual(self.api.extras.brief(self.token)["message"], "")                  # the next read computes again
+        self.assertEqual(len(self.calls), 2)
+
+    def test_the_brief_uses_the_short_cache_time(self):
+        with mock.patch.object(self.api.extras, "_home", wraps=self.api.extras._home) as home:
+            self.api.extras.brief(self.token)
+        self.assertEqual(home.call_args.args[3], self.api.extras.SHORT_TTL)                 # a revoked right is honoured within seconds, not minutes
+
+    def test_the_route_is_registered_as_a_home_read_without_parameters(self):
+        from webapp import server
+        self.assertEqual(server.ROUTES["/api/brief"], "brief")
+        self.assertIn("brief", server.NO_PARAMS)
+        self.assertIn("brief", server.HOME_ROUTES)                              # the ↻ button drops its cache

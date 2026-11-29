@@ -95,6 +95,12 @@ label.confirm input { width: 22px; height: 22px; }
 .tiles.small .name { font-size: 16px; }
 
 .todaybox { margin-bottom: 16px; }
+.card.brief { text-align: right; border-right: 3px solid var(--border); }
+.card.brief.payable { border-right-color: var(--sell); } .card.brief.gold { border-right-color: var(--gold); }
+.card.brief .label { font-weight: 700; color: var(--text); }
+.newslist { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.newsitem { color: var(--soft); font-size: 13.5px; line-height: 1.6; text-decoration: none; overflow-wrap: anywhere; }
+a.newsitem:hover { color: var(--gold); }
 .prices { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; margin-bottom: 10px; }
 .prices .name { color: var(--muted); font-size: 13px; }
 .prices .price b { color: var(--gold); }

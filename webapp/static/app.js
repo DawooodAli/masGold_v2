@@ -40,6 +40,7 @@ async function call(path, options) {
 // ---------------------------------------------------------------- login
 function showLogin(message) {
   state.overview = null;
+  state.brief = null;                                                    // the next user never sees the previous user's signals while the new ones load
   const user = el("input", { type: "text", autocomplete: "username", placeholder: "اسم المستخدم", autocapitalize: "none", autocorrect: "off" });
   const pass = el("input", { type: "password", autocomplete: "current-password", placeholder: "كلمة المرور" });
   const err = el("div", { class: "msg err", text: message || "", hidden: !message });
@@ -70,7 +71,7 @@ async function boot() {
   }
   state.module = state.overview.modules.length === 1 ? state.overview.modules[0].key : "";      // the home page of cards (a single card opens straight away)
   startAttentionPolling();
-  if (state.module) openModule(state.module); else { render(); loadToday(); loadTiles(); loadAttention(false); }
+  if (state.module) openModule(state.module); else { render(); loadToday(); loadTiles(); loadAttention(false); loadBrief(false); }
 }
 
 function currentModule() { return state.overview.modules.find((m) => m.key === state.module) || null; }
@@ -113,6 +114,7 @@ function goHome() {
   loadToday();
   loadTiles();
   loadAttention(false);
+  loadBrief(false);
   state.special = null; state.stmt = null; state.legacy = null; state.module = ""; state.report = ""; state.result = null; state.error = ""; state.chart = null; state.writeoff = null; state.invoice = null; state.custInvoices = null; state.busy = false;
   render();
 }
@@ -206,7 +208,7 @@ function render() {
     : grid && inReport ? el("button", { class: "btn", text: "← " + module.title, onclick: backToList }) : el("button", { class: "btn", text: "← الرئيسية", onclick: goHome });
   const top = el("div", { class: "top" }, el("h1", { text: module ? module.title : "مجوهرات ماس" }), back,
     el("span", { class: "who", text: state.overview.user }), el("button", { class: "btn", text: "خروج", onclick: logout }));
-  if (!module) { app.replaceChildren(...[top, renderAttention(), renderToday(), renderHome()].filter(Boolean)); return; }
+  if (!module) { app.replaceChildren(...[top, renderAttention(), renderBrief(), renderToday(), renderHome()].filter(Boolean)); return; }
   if (module.kind && module.kind !== "reports") {
     const draw = { reviews: renderReviews, transfers: renderTransfers, calc: renderCalc, verify: renderVerify, stocktake: renderStocktake, activity: renderActivity, bankflow: renderBankflow, cashflow: renderCashflow, currency: renderCurrency, markets: renderMarkets, dayclose: renderDayclose, market: renderMarket, settings: renderMarket }[module.kind];
     const view = state.special ? draw(state.special) : el("div", { class: "loading", text: "جارٍ التحميل…" });
@@ -805,6 +807,44 @@ function renderAttention() {
   return box;
 }
 
+// ---------------------------------------------------------------- ملخص الصبح (read only; loaded when the home page opens and by the refresh button, not by the 60 second poll)
+async function loadBrief(fresh) {
+  try {
+    const next = await call("/api/brief" + (fresh ? "?fresh=1" : ""));
+    if (!state.overview) return;                                         // answered after logout: nothing to draw for nobody
+    state.brief = next;
+  } catch (e) {
+    if (e.status === 401) { showLogin("انتهت الجلسة، سجّل الدخول من جديد."); return; }
+    state.brief = null;
+  }
+  if (!state.module && !state.special) render();
+}
+
+function renderBrief() {
+  const b = state.brief;
+  if (!b) return null;
+  const signals = Array.isArray(b.signals) ? b.signals : [];
+  const headlines = Array.isArray(b.headlines) ? b.headlines : [];
+  if (!signals.length && !headlines.length && !b.message) return null;     // nothing to say, nothing invented
+  const modules = ((state.overview && state.overview.modules) || []).map((m) => m.key);
+  const box = el("div", { class: "todaybox" });
+  box.append(el("div", { class: "section", text: "ملخص الصبح" }));
+  if (b.message) box.append(el("div", { class: "note-box", text: b.message }));
+  if (signals.length) box.append(el("div", { class: "cards" }, signals.map((s) => {
+    const opens = s.module && modules.includes(s.module);                  // a card opens a page only when this user has it
+    return el(opens ? "button" : "div", { class: "card brief " + (s.tone || ""), onclick: opens ? () => openModule(s.module) : null },
+      el("div", { class: "label", text: s.title }), el("div", { class: "note", text: s.text }));
+  })));
+  if (headlines.length) {
+    box.append(el("div", { class: "section", text: "أخبار الذهب والسوق" }));
+    box.append(el("div", { class: "newslist" }, headlines.map((h) => /^https?:\/\//i.test(h.link)
+      ? el("a", { class: "newsitem", href: h.link, target: "_blank", rel: "noopener noreferrer", text: h.title })
+      : el("div", { class: "newsitem", text: h.title }))));
+  }
+  if (b.disclaimer) box.append(el("div", { class: "note-box", text: b.disclaimer }));
+  return box;
+}
+
 async function loadToday(fresh) {
   try {
     state.today = await call("/api/today" + (fresh ? "?fresh=1" : ""));
@@ -820,7 +860,7 @@ function renderToday() {
   const t = state.today;
   if (!t || (!t.cards.length && !t.prices.length)) return null;
   const box = el("div", { class: "todaybox" });
-  box.append(el("div", { class: "refreshrow" }, el("button", { class: "btn small", text: "↻ تحديث", onclick: () => { loadToday(true); loadTiles(true); } }), el("span", { class: "stamp", text: "آخر تحديث " + (state.todayAt || "") })));
+  box.append(el("div", { class: "refreshrow" }, el("button", { class: "btn small", text: "↻ تحديث", onclick: () => { loadToday(true); loadTiles(true); loadBrief(true); } }), el("span", { class: "stamp", text: "آخر تحديث " + (state.todayAt || "") })));
   if (t.prices.length) {
     box.append(el("div", { class: "prices" }, el("span", { class: "name", text: "سعر الذهب اليوم" }),
       t.prices.map((p) => el("span", { class: "price" }, el("b", { text: "عيار " + p.karat }), el("span", { class: "buy", text: " شراء " + p.buy }), el("span", { class: "sell", text: "  بيع " + p.sell })))));

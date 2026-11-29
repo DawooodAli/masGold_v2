@@ -31,6 +31,8 @@ from services.gold_price_service import GoldPriceService
 from services.inventory_service import InventoryService
 from services.invoice_service import PaymentInput
 from services.management_review_service import InspectionError, ManagementReviewService
+from services import morning_brief_service as brief_service
+from services.morning_brief_service import MorningBriefService
 from services import report_labels
 from services.report_service import ReportService
 from webapp import stocktake_link
@@ -58,6 +60,12 @@ def _whole_pounds(text):
     if exact < 1:                                                                                  # under one pound is rounding dust, not a balance
         return None
     return f"{sign}{exact.quantize(Decimal('1'), rounding=ROUND_HALF_UP):,} ج"
+
+
+class _DegradedBrief(Exception):
+    def __init__(self, payload):
+        super().__init__('degraded brief')
+        self.payload = payload
 
 
 class Extras:
@@ -447,6 +455,27 @@ class Extras:
         if kpi is not None and (kpi[0] or kpi[1]):
             items.append({"label": "KPI — آخر 7 أيام", "value": f"{kpi[0]} حمراء • {kpi[1]} صفراء", "module": "kpi", "tone": "payable" if kpi[0] else "gold"})
         return {"items": items, "reviews": reviews}
+
+    BRIEF_FAILED = {"signals": [], "headlines": [], "message": "تعذر إعداد الملخص الآن.", "disclaimer": ""}
+
+    def brief(self, token):
+        """ملخص الصبح: the risk signals and headlines of `MorningBriefService` for the session user (read only, cached like the other home reads, never a 500)."""
+        entry = self._api._entry(token)
+        session, actor = entry.session, entry.session.current_actor()
+        def compute():
+            payload = MorningBriefService(session).brief(_expected_actor=actor)
+            if payload.get("message") in (brief_service.FAILED, brief_service.PARTIAL):
+                raise _DegradedBrief(payload)                                  # `_home` keeps nothing that raised: a failed or incomplete summary is never served from the cache
+            return payload
+        try:
+            return self._home(token, ("brief",), compute, self.SHORT_TTL)      # short: a right taken away is honoured within seconds (the service rechecks the current grants)
+        except _DegradedBrief as degraded:
+            return degraded.payload
+        except PermissionError as exc:
+            raise ApiError(403, str(exc) or "انتهت جلسة الدخول.") from None
+        except Exception:
+            logger.exception("brief failed")
+            return dict(self.BRIEF_FAILED)
 
     KPI_TTL_SECONDS = 300
     _kpi_cache = {}
