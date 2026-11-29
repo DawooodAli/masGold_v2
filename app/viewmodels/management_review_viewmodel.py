@@ -6,11 +6,13 @@ from PySide6.QtCore import QObject, Property, QTimer, Signal, Slot
 from app.formatting import datetime_text, ltr, number, whole
 from app.viewmodels.account_history_viewmodel import AccountHistoryViewModel
 from app.workers.invoice_worker import InvoiceWorker
+from services import manual_price_rules
 
 
 TYPE_TEXT = {"INVENTORY_MATCH": "مراجعة مخزون", "MAKING_PRICE": "مراجعة تسعير / مصنعية",
              "CASH_SETTLEMENT": "مراجعة تسوية نقدية", "OLD_GOLD_DISCOUNT": "تعديل نسبة خصم الكسر",
-             "RETURNED_ITEM_INSPECTION": "قطع مرتجعة بانتظار قرار المدير", "RETURN_APPROVAL": "موافقة مرتجع"}
+             "RETURNED_ITEM_INSPECTION": "قطع مرتجعة بانتظار قرار المدير", "RETURN_APPROVAL": "موافقة مرتجع",
+             "MANUAL_PRICE": "فرق سعر ذهب يدوي"}
 STATUS_TEXT = {"RETURNED_PENDING": "بانتظار الفحص", "IN_STOCK": "في المخزون", "SOLD": "مباعة",
                "CONVERTED_TO_OLD_GOLD": "محولة إلى الكسر"}
 RESOLVED_TEXT = {"RETURN_TO_STOCK": "أعيدت القطعة إلى المخزون بنفس الباركود المسجل: {barcode}",
@@ -22,10 +24,10 @@ HELD_RESOLVED_TEXT = {"RETURN_TO_STOCK": "تمت إعادة القطعة من ا
 # (a count from ManagementReviewService.counts), plus the financial accounts section. A card FILTERS the
 # page to its category — it never approves or rejects anything. ACCOUNTS has no pending count.
 CARD_ORDER = ("MAKING_PRICE", "RETURNED_ITEM_INSPECTION", "RETURN_APPROVAL", "INVENTORY_MATCH",
-              "CASH_SETTLEMENT", "OLD_GOLD_DISCOUNT")
+              "CASH_SETTLEMENT", "OLD_GOLD_DISCOUNT", "MANUAL_PRICE")
 CARD_TITLE = {"MAKING_PRICE": "تسعير / مصنعية", "RETURNED_ITEM_INSPECTION": "قطع مرتجعة بانتظار القرار",
               "RETURN_APPROVAL": "موافقة مرتجع", "INVENTORY_MATCH": "مراجعة مخزون",
-              "CASH_SETTLEMENT": "تسوية نقدية", "OLD_GOLD_DISCOUNT": "خصم الكسر",
+              "CASH_SETTLEMENT": "تسوية نقدية", "OLD_GOLD_DISCOUNT": "خصم الكسر", "MANUAL_PRICE": "سعر ذهب يدوي",
               "ACCOUNTS": "الحسابات المالية", "GOLD_POSITION": "موضع الذهب"}
 GOLD_POSITION_PERMISSIONS = ("MANAGEMENT_REVIEW", "MARKET_TRIP_MANAGE", "INTERMEDIARY_HOLDING_VIEW")
 ACCOUNT_TYPE_TEXT = {"CASH": "نقدية", "BANK": "بنك / InstaPay", "MOBILE_WALLET": "محفظة"}
@@ -73,6 +75,16 @@ def _signed_effect(value):
     return "بدون أثر"
 
 
+def manual_price_title(details):
+    """The short card title of a manual-price review: the biggest selling-price difference (the invoice number already sits in the card's chip; the full line stays in the stored summary and on the iPad).
+    A long title would push the card wider than the page (the title row cannot wrap)."""
+    rows = [r for r in (details or {}).get("rows") or [] if r.get("available") and r.get("diff_sell") not in (None, "")]
+    if not rows:
+        return "سعر ذهب يدوي • السعر التلقائي غير متاح"
+    top = max(rows, key=lambda r: abs(Decimal(str(r["diff_sell"]))))
+    return f"سعر ذهب يدوي • عيار {top.get('karat')}: بيع {manual_price_rules.difference_text(top.get('diff_sell'), top.get('diff_sell_percent'))}"
+
+
 def review_details(code, details):
     """One or two readable lines of a review's stored details (manager only)."""
     details = details or {}
@@ -96,6 +108,18 @@ def review_details(code, details):
         head = (f"سعر البيع الفعلي {_num(details.get('effective_sale_total'))} ج"
                 if details.get("effective_sale_total") else "")
         return " • ".join(v for v in (head, groups, details.get("salesperson_name") or "") if v)
+    if code == "MANUAL_PRICE":
+        lines = []
+        for r in details.get("rows") or []:
+            if r.get("available"):
+                lines.append(f"عيار {r.get('karat')}: بيع {_num(r.get('manual_sell'))} ج (التلقائي {_num(r.get('auto_sell'))}) "
+                             f"{manual_price_rules.difference_text(r.get('diff_sell'), r.get('diff_sell_percent'))} • "
+                             f"شراء {_num(r.get('manual_buy'))} ج (التلقائي {_num(r.get('auto_buy'))}) {manual_price_rules.difference_text(r.get('diff_buy'))}")
+            else:
+                lines.append(f"عيار {r.get('karat')}: بيع {_num(r.get('manual_sell'))} ج • شراء {_num(r.get('manual_buy'))} ج (السعر التلقائي غير متاح)")
+        if details.get("manual_reason"):
+            lines.append(f"سبب السعر اليدوي: {details['manual_reason']}")
+        return " ؛ ".join(lines)
     if code == "CASH_SETTLEMENT":
         parts = [f"فرق {_num(abs(Decimal(str(details.get('adjustment_signed') or '0'))))} ج"]
         if details.get("reason"):
@@ -573,7 +597,7 @@ class ManagementReviewViewModel(QObject):
                        "status": g.get("status") or "", "statusText": MAKING_STATUS_TEXT.get(g.get("status"), g.get("status") or "")}
                       for g in (d.get("groups") or [])] if code == "MAKING_PRICE" else []
             rows.append({"invoiceId": _id(r.get("invoice_id")), "reviewId": str(r["review_id"]),
-                         "title": r.get("summary") or "", "time": _time(r.get("created_at")),
+                         "title": manual_price_title(d) if code == "MANUAL_PRICE" else r.get("summary") or "", "time": _time(r.get("created_at")),
                          "by": r.get("created_by_name") or "", "invoice": r.get("invoice_number") or "",
                          "details": review_details(code, r.get("details_json")),
                          "price": f"{_num(d.get('effective_sale_total'))} ج" if d.get("effective_sale_total") else "",
@@ -769,6 +793,10 @@ class ManagementReviewViewModel(QObject):
     @Property("QVariantList", notify=changed)
     def discountReviews(self):
         return self._generic("OLD_GOLD_DISCOUNT")
+
+    @Property("QVariantList", notify=changed)
+    def manualPriceReviews(self):
+        return self._generic("MANUAL_PRICE")
 
     @Property("QVariantList", notify=changed)
     def financialAccounts(self):

@@ -4,7 +4,7 @@ All I/O methods are synchronous for use by a worker, never by the GUI thread.
 Database DATETIME values written by this engine are UTC, including audit times.
 """
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from hashlib import sha256
 import json
@@ -522,6 +522,34 @@ class GoldPriceService:
             if not self._session.is_current(original):
                 raise PermissionError("انتهت جلسة الدخول.")
 
+    def _record_reference(self, settings, sources):
+        """Owner 2026-11-29: while the engine is in MANUAL mode the automatic provider is still asked (the same fetch and validation as a refresh) and its quotes are stored as a REFERENCE only: they are
+        never activated and never an invoice price. A manual-price invoice compares itself with them (`reference_prices`). Every failure is only logged: a manual price must keep working."""
+        try:
+            source = self._source_by_id(sources, settings["primary_source_id"])
+            if source is None or source["source_type"] == "MANUAL":
+                return
+            quotes = self._fetch(source, settings)                    # no transaction is open during the network call
+            with self._transaction() as connection:
+                repo = self._repository(connection)
+                karats = repo.get_karats()
+                quotes = self._with_derived(quotes, karats)
+                repo.append_reference_quotes(source["id"], quotes, karats, as_utc(self._clock()))
+        except Exception as exc:                                       # never raised into the refresh worker
+            logging.getLogger(__name__).warning("gold price reference quote not recorded: %s", type(exc).__name__)
+
+    def reference_prices(self, connection, karat_ids, *, max_age_seconds=900):
+        """Use INSIDE Billing's transaction (no provider I/O, no lock): the automatic reference quote of each karat that the worker saw during the last `max_age_seconds`; {} when none (the engine was
+        not in MANUAL mode for that long, the provider failed, or the schema predates migration 113). Returns {karat_id: {buy, sell, provider_timestamp, last_seen_at}}."""
+        now = as_utc(self._clock())
+        try:
+            rows = self._repository(connection).recent_reference_quotes(karat_ids, now - timedelta(seconds=int(max_age_seconds)), now + timedelta(seconds=120))
+        except Exception as exc:                                       # an older schema or a read problem must not stop an invoice
+            logging.getLogger(__name__).warning("gold price reference read failed: %s", type(exc).__name__)
+            return {}
+        return {int(k): {"buy": r["shop_buy_price_per_gram"], "sell": r["shop_sell_price_per_gram"], "provider_timestamp": r["provider_timestamp"], "last_seen_at": r["last_seen_at"]}
+                for k, r in rows.items()}
+
     def refresh(self, *, _expected_actor=None):
         original = self._actor(_expected_actor)
         if not self._refresh_lock.acquire(blocking=False):
@@ -530,6 +558,7 @@ class GoldPriceService:
             settings, sources, _, active = self._read()
             if settings["mode"] == "MANUAL":
                 self._last_error, self._last_warnings = "", ()
+                self._record_reference(settings, sources)
                 return self._snapshot(settings, active)
             try:
                 source, quotes, kind, warnings = self._candidate(settings, sources, active)

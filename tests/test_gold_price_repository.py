@@ -28,6 +28,7 @@ class FakeCursor:
     def __init__(self, connection):
         self.connection = connection
         self.lastrowid = 0
+        self.rowcount = 1                                  # MySQL: 1 = a new row, 2 = an updated duplicate, 0 = unchanged
 
     def execute(self, sql, params=()):
         if sql.startswith("INSERT INTO active_gold_prices"):
@@ -100,6 +101,41 @@ class GoldPriceRepositoryTests(unittest.TestCase):
             quotes() if values is None else values, karat_ids=KARATS, source_id=7,
             activation_type="MANUAL", actor=ACTOR, reason="سعر المحل المؤكد",
             activated_at=UTC_NOW, derivation="21K * K / 21; HALF_UP 0.0001")
+
+    def test_reference_quotes_are_written_only_to_the_reference_table_never_as_a_quote_or_an_activation(self):
+        """Migration 113: the automatic quotes recorded while the engine is in MANUAL mode (a reference to compare a manual invoice with)."""
+        with gold_price_transaction():
+            written = self.repository.append_reference_quotes(7, quotes(), KARATS, UTC_NOW)
+            self.assertEqual(self.connection.committed, [])
+        self.assertEqual(written, 3)                                       # three NEW rows
+        statements = [(sql, params) for sql, params in self.connection.committed if "gold_price_reference_quotes" in sql]
+        self.assertEqual(len(statements), 3)
+        self.assertFalse([sql for sql, _ in self.connection.committed if "gold_price_quotes" in sql or "gold_price_activations" in sql or "active_gold_prices" in sql])
+        for sql, params in statements:
+            self.assertTrue(sql.startswith("INSERT INTO gold_price_reference_quotes "))
+            self.assertIn("ON DUPLICATE KEY UPDATE last_seen_at = VALUES(last_seen_at)", sql)
+            self.assertNotIn("gold_price_quotes (", sql)
+            self.assertNotIn("gold_price_activations", sql)
+        self.assertEqual([p[1] for _, p in statements], [4, 8, 9])         # karat ids, mapped from the karat values
+        self.assertEqual(statements[1][1][2:4], (Decimal("6125.0000"), Decimal("6225.0000")))
+        self.assertEqual(self.repository.append_reference_quotes(7, [], KARATS, UTC_NOW), 0)
+
+    def test_a_karat_without_an_id_is_skipped_and_the_recent_read_is_one_bounded_select(self):
+        with gold_price_transaction():
+            self.repository.append_reference_quotes(7, quotes(), {21: 8}, UTC_NOW)
+        self.assertEqual(len([sql for sql, _ in self.connection.committed if "gold_price_reference_quotes" in sql]), 1)
+        calls = []
+        self.repository._fetch_all = lambda sql, params=(): calls.append((sql, params)) or [
+            {"karat_id": 8, "shop_buy_price_per_gram": Decimal("1"), "shop_sell_price_per_gram": Decimal("2"), "provider_timestamp": UTC_NOW, "last_seen_at": UTC_NOW},
+            {"karat_id": 8, "shop_buy_price_per_gram": Decimal("0.5"), "shop_sell_price_per_gram": Decimal("1.5"), "provider_timestamp": UTC_NOW - timedelta(minutes=1), "last_seen_at": UTC_NOW}]
+        found = self.repository.recent_reference_quotes([8, 9], UTC_NOW - timedelta(minutes=15), UTC_NOW)
+        self.assertEqual(list(found), [8])
+        self.assertEqual(found[8]["shop_sell_price_per_gram"], Decimal("2"))                       # the newest provider time wins
+        (sql, params), = calls
+        self.assertIn("FROM gold_price_reference_quotes", sql)
+        self.assertIn("last_seen_at >= %s AND r.last_seen_at <= %s", sql)
+        self.assertEqual(params[:2], (8, 9))
+        self.assertEqual(self.repository.recent_reference_quotes([], UTC_NOW, UTC_NOW), {})
 
     def test_complete_set_is_one_transaction_and_preserves_decimal_and_actor_audit(self):
         with gold_price_transaction():

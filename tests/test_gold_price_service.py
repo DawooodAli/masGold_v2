@@ -33,6 +33,7 @@ class Store:
         self.karats = {18: 2, 21: 1, 24: 3}
         self.active, self.history, self.audit = [], [], []
         self.publications = 0
+        self.reference = []                                                  # migration 113: the automatic quotes recorded while the engine is MANUAL
         self.fail_publish = False
         self.commits, self.rollbacks, self.transactions = 0, 0, 0
         self.lock_requests = []
@@ -106,6 +107,25 @@ class MemoryRepository:
 
     def append_rejection(self, source_code, message, occurred_at):
         self.store.audit.append(dict(rejection=source_code, message=message))
+
+    def append_reference_quotes(self, source_id, quotes, karat_ids, seen_at):
+        written = 0
+        for q in quotes:
+            same = [r for r in self.store.reference if (r["source_id"], r["karat_value"], r["provider_timestamp"]) == (source_id, q.karat, q.provider_timestamp)]
+            if same:
+                same[0]["last_seen_at"] = seen_at
+                continue
+            self.store.reference.append(dict(source_id=source_id, karat_value=q.karat, karat_id=karat_ids[q.karat], shop_buy_price_per_gram=q.shop_buy_price_per_gram,
+                                             shop_sell_price_per_gram=q.shop_sell_price_per_gram, provider_timestamp=q.provider_timestamp, last_seen_at=seen_at))
+            written += 1
+        return written
+
+    def recent_reference_quotes(self, karat_ids, seen_since, seen_until):
+        found = {}
+        for r in sorted(self.store.reference, key=lambda r: r["provider_timestamp"], reverse=True):
+            if r["karat_id"] in karat_ids and seen_since <= r["last_seen_at"] <= seen_until:
+                found.setdefault(r["karat_id"], deepcopy(r))
+        return found
 
 
 class Provider:
@@ -363,11 +383,54 @@ class GoldPriceServiceTests(unittest.TestCase):
 
     def test_manual_mode_cannot_be_overwritten_by_auto(self):
         self.service.activate_manual("6000", "6100", "اختبار")
-        old = deepcopy(self.store.active)
+        old, publications = deepcopy(self.store.active), self.store.publications
         result = self.service.refresh()
         self.assertEqual(result["mode"], "MANUAL")
-        self.assertEqual(self.primary.calls, 0)
+        self.assertEqual(self.primary.calls, 1)                  # owner 2026-11-29: the provider is still asked, only to record a REFERENCE quote (never an activation)
         self.assertEqual(self.store.active, old)
+        self.assertEqual(self.store.publications, publications)
+
+    def test_manual_mode_records_the_automatic_quotes_as_a_reference_and_never_activates_them(self):
+        self.service.activate_manual("6000", "6100", "اختبار")
+        self.primary.buy, self.primary.sell = Decimal("6050"), Decimal("6150")
+        self.service.refresh()
+        self.assertEqual({r["karat_value"] for r in self.store.reference}, {18, 21, 24})
+        row21 = next(r for r in self.store.reference if r["karat_value"] == 21)
+        self.assertEqual((row21["shop_buy_price_per_gram"], row21["shop_sell_price_per_gram"], row21["source_id"]), (Decimal("6050.0000"), Decimal("6150.0000"), 10))
+        self.assertTrue(all(r["source_code"] == "MANUAL" for r in self.store.active))                       # the manual price is still the active one
+        count = len(self.store.reference)
+        self.service.refresh()                                                                              # same provider time: nothing new, only last_seen_at moves
+        self.assertEqual(len(self.store.reference), count)
+
+    def test_a_failing_provider_in_manual_mode_never_breaks_the_refresh_or_the_manual_price(self):
+        self.service.activate_manual("6000", "6100", "اختبار")
+        self.primary.error = ProviderError("down")
+        result = self.service.refresh()
+        self.assertEqual((result["mode"], result["source"]), ("MANUAL", "MANUAL"))
+        self.assertEqual(self.store.reference, [])
+
+    def test_auto_mode_never_writes_a_reference(self):
+        self.service.refresh()
+        self.assertEqual(self.store.reference, [])
+
+    def test_reference_prices_return_only_quotes_seen_recently_and_the_newest_per_karat(self):
+        self.service.activate_manual("6000", "6100", "اختبار")
+        self.service.refresh()
+        connection = SimpleNamespace(in_transaction=True)
+        found = self.service.reference_prices(connection, [1, 2, 3])
+        self.assertEqual(set(found), {1, 2, 3})
+        self.assertEqual((found[1]["buy"], found[1]["sell"]), (Decimal("6000.0000"), Decimal("6100.0000")))
+        self.now = NOW + timedelta(seconds=901)
+        self.assertEqual(self.service.reference_prices(connection, [1, 2, 3]), {})                         # nothing was seen in the last 15 minutes
+        self.assertEqual(len(self.service.reference_prices(connection, [1, 2, 3], max_age_seconds=1000)), 3)
+
+    def test_a_reference_read_failure_never_stops_the_caller(self):
+        class Broken(MemoryRepository):
+            def recent_reference_quotes(self, *args):
+                raise RuntimeError("no such table")
+        service = GoldPriceService(self.session, transaction_factory=self.store.transaction, repository_factory=lambda connection: Broken(self.store),
+                                   providers=self.providers, authorization=self.authorization, clock=lambda: self.now)
+        self.assertEqual(service.reference_prices(SimpleNamespace(in_transaction=True), [1]), {})
 
     def test_manual_wins_against_inflight_auto_fetch(self):
         self.primary.before_fetch = lambda: self.new_service().activate_manual("6000", "6100", "يدوي")

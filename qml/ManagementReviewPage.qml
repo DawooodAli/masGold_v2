@@ -1719,6 +1719,16 @@ Item {
                         ReviewCard { review: modelData; rowIndex: index }
                     }
                 }
+                Section {
+                    objectName: "reviewManualPriceSection"
+                    visible: (reviewsVM.selectedCategory === "" && count > 0) || reviewsVM.selectedCategory === "MANUAL_PRICE"
+                    title: "فرق سعر ذهب يدوي"
+                    count: reviewsVM.manualPriceReviews.length
+                    Repeater {
+                        model: reviewsVM.manualPriceReviews
+                        ReviewCard { review: modelData; rowIndex: index }
+                    }
+                }
             }
         }
     }

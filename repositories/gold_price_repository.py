@@ -273,6 +273,39 @@ class GoldPriceRepository(BaseRepository):
             metadata={"user_id": actor.user_id, "employee_id": actor.employee_id,
                       "reason": reason})
 
+    def append_reference_quotes(self, source_id, quotes, karat_ids, seen_at):
+        """Record the automatic provider's quotes as a REFERENCE (migration 113; the engine is in MANUAL mode). Never an activation and never an invoice price. A quote already recorded (same source,
+        karat and provider time) only has `last_seen_at` refreshed. Returns how many NEW rows were written."""
+        written = 0
+        for quote in quotes:
+            if quote.karat not in karat_ids:
+                continue
+            cursor = self.connection.cursor()
+            try:
+                cursor.execute(
+                    "INSERT INTO gold_price_reference_quotes (source_id, karat_id, shop_buy_price_per_gram, shop_sell_price_per_gram, provider_timestamp, fetched_at, last_seen_at) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s) ON DUPLICATE KEY UPDATE last_seen_at = VALUES(last_seen_at)",
+                    (source_id, karat_ids[quote.karat], quote.shop_buy_price_per_gram, quote.shop_sell_price_per_gram,
+                     _utc(quote.provider_timestamp), _utc(quote.fetched_at), _utc(seen_at)))
+                written += 1 if cursor.rowcount == 1 else 0
+            finally:
+                cursor.close()
+        return written
+
+    def recent_reference_quotes(self, karat_ids, seen_since, seen_until):
+        """The newest reference quote of each karat (by provider time) that the worker saw between the two UTC moments: {karat_id: row}. READ ONLY."""
+        ids = [int(k) for k in karat_ids]
+        if not ids:
+            return {}
+        rows = self._fetch_all(
+            "SELECT r.karat_id, r.shop_buy_price_per_gram, r.shop_sell_price_per_gram, r.provider_timestamp, r.last_seen_at "
+            f"FROM gold_price_reference_quotes r WHERE r.karat_id IN ({', '.join(['%s'] * len(ids))}) AND r.last_seen_at >= %s AND r.last_seen_at <= %s "
+            "ORDER BY r.provider_timestamp DESC, r.id DESC", tuple(ids) + (_utc(seen_since), _utc(seen_until)))
+        found = {}
+        for row in rows:
+            found.setdefault(int(row["karat_id"]), row)
+        return found
+
     def append_rejection(self, source_code, message, occurred_at):
         """Record a controlled validation error, never a raw response or credentials."""
         # URLs and common credential-bearing fields must not leak through an error.

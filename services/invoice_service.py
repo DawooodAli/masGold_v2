@@ -52,7 +52,7 @@ from repositories.invoice_repository import InvoiceRepository
 from services.authorization_service import AuthorizationService
 from services.gold_price_service import GoldPriceService
 from services.old_gold_availability import held_grams, shortage_message
-from services import setting_rules
+from services import manual_price_rules, setting_rules
 from services.invoice_calculator import ZERO, InvoiceCalculationError, InvoiceCalculator as Calc
 
 
@@ -1507,6 +1507,10 @@ class InvoiceService:
                              "effect_on_net_signed": effect, "occurred_at": now},
                     created_by_user_id=actor.user_id)
 
+            manual_price = manual_price_rules.is_manual(price_set.provenance)
+            if manual_price:
+                self._manual_price_review(connection, invoices, price_set, items, described, number, invoice_id, actor, now)
+
             details = {
                 "price_token": price_set.price_token, "price_status": price_set.status,
                 "stale_acknowledged": bool(price_set.requires_acknowledgement and stale_acknowledged),
@@ -1553,9 +1557,22 @@ class InvoiceService:
             if not self._session.is_current(session_actor):
                 raise PermissionError("انتهت جلسة الدخول.")
         return {"invoice_id": invoice_id, "invoice_number": number, "finalized_at": now.isoformat(sep=" "),
-                "customer_created": created_customer, "making_review_required": bool(review),
+                "customer_created": created_customer, "making_review_required": bool(review), "manual_price_review": manual_price,
                 "unidentified_cases": len(case_ids), "old_gold_discount_review": bool(discount_changes or cashback_review),
                 **self._commercial_view(calculated)}
+
+    def _manual_price_review(self, connection, invoices, price_set, items, described, number, invoice_id, actor, now):
+        """Owner 2026-11-29: an invoice finalized with a MANUAL gold price sends the manager a review with the difference from the automatic price. The automatic price is the reference quote the
+        refresh worker recorded in the last minutes (`GoldPriceService.reference_prices`); without one the review still exists and says the comparison is unavailable. The invoice is never blocked."""
+        used_ids = sorted({int(i["karat_id"]) for i in items} | {int(d["karat_id"]) for d in described})
+        used = [{"karat": p.karat, "karat_id": p.karat_id, "buy": p.shop_buy_price_per_gram, "sell": p.shop_sell_price_per_gram}
+                for p in price_set.prices.values() if p.karat_id in used_ids]
+        lookup = getattr(self._gold_prices, "reference_prices", None)
+        references = lookup(connection, used_ids, max_age_seconds=manual_price_rules.MAX_REFERENCE_AGE_SECONDS) if callable(lookup) and used else {}
+        result = manual_price_rules.comparison(used, references)
+        invoices.insert_management_review(
+            review_type="MANUAL_PRICE", invoice_id=invoice_id, summary=manual_price_rules.summary(number, result),
+            details=manual_price_rules.review_details(number, price_set.provenance, result, now), created_by_user_id=actor.user_id)
 
     def _audit(self, connection, actor, invoice_id, number, details, now):
         import json

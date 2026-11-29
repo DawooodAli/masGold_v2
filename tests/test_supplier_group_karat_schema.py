@@ -22,7 +22,7 @@ class MigrationContractTests(unittest.TestCase):
         self.assertIn("MIGRATION_112_REFUSED_missing_111", self.forward)
         self.assertRegex(self.forward, r"INSERT INTO schema_migrations\(version,name\) VALUES \(112,")
         self.assertLessEqual(len(re.search(r"VALUES \(112,'([^']*)'", self.forward).group(1)), 150)
-        self.assertEqual(len({f.name: f for f in load_chain(require_committed=False)}), 112)
+        self.assertEqual(len({f.name: f for f in load_chain(require_committed=False)}), 113)
 
     def test_the_groups_table_gets_the_two_columns_a_foreign_key_and_a_check(self):
         columns = self.model.tables["supplier_invoice_groups"]["columns"]

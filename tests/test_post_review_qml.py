@@ -1,6 +1,8 @@
 """Manager Review in the real Main.qml (post manual-review fix pack): category cards that only filter,
 card backgrounds that open the SOURCE by immutable id while action buttons never navigate, and the
 bank / wallet account movement history. Real clicks; the database is blocked."""
+import os
+from pathlib import Path
 from datetime import datetime
 from decimal import Decimal as D
 
@@ -130,6 +132,57 @@ class ManagerReviewPageTests(harness.InvoicePageTests):
         self.wait_until(lambda: done, "reviewed")
         self.assertEqual(done, ["5"])
         self.assertEqual(self.requested, [])                            # the button never navigates to the invoice
+
+    def test_a_manual_price_review_shows_the_difference_from_the_automatic_price_and_is_closed_with_reviewed(self):
+        """Owner 2026-11-29: an invoice saved with a MANUAL gold price reaches the manager with the difference from the automatic price."""
+        self.open_reviews()
+        vm = self.reviews_vm
+        vm._reviews["MAKING_PRICE"], vm._counts["MAKING_PRICE"] = [], 0                              # this card's buttons are then the only reviewDone_0 on the page
+        vm._reviews["MANUAL_PRICE"] = [{
+            "review_id": "8", "invoice_id": HUGE, "invoice_number": "26112905", "summary": "سعر ذهب يدوي — فاتورة 26112905 • الفرق عن التلقائي: عيار 24: بيع +28.57 ج (+0.43%) شراء +71.43 ج",
+            "created_at": datetime(2026, 11, 29, 14, 51), "created_by_name": "admin",
+            "details_json": {"manual_reason": "الإنترنت واقف", "rows": [
+                {"karat": 24, "manual_buy": "6571.43", "manual_sell": "6628.57", "auto_buy": "6500.00", "auto_sell": "6600.00", "diff_buy": "71.43", "diff_sell": "28.57",
+                 "diff_sell_percent": "0.43", "available": True},
+                {"karat": 21, "manual_buy": "5750.00", "manual_sell": "5800.00", "auto_buy": None, "auto_sell": None, "diff_buy": None, "diff_sell": None, "available": False}]}}]
+        vm._counts["MANUAL_PRICE"] = 1
+        vm.changed.emit()
+        row = vm.manualPriceReviews[0]
+        self.assertEqual(row["reviewId"], "8")
+        self.assertEqual(row["title"], "سعر ذهب يدوي • عيار 24: بيع أعلى بـ 28.57 ج (0.43 بالمئة)")                 # short: a long title would widen the card past the page
+        for needle in ("عيار 24: بيع 6,628.57 ج (التلقائي 6,600.00) أعلى بـ 28.57 ج (0.43 بالمئة)", "شراء 6,571.43 ج (التلقائي 6,500.00) أعلى بـ 71.43 ج", "عيار 21", "السعر التلقائي غير متاح", "سبب السعر اليدوي: الإنترنت واقف"):
+            self.assertIn(needle, row["details"])
+        cards = {c["code"]: (c["count"], c["pending"]) for c in vm.dashboardCards}
+        self.assertEqual(cards["MANUAL_PRICE"], (1, True))
+        done = []
+
+        class Service:
+            def mark_reviewed(self, review_id, *, _expected_actor=None):
+                done.append(review_id)
+                return {"review_id": review_id, "review_type": "MANUAL_PRICE"}
+        vm._service = Service()
+        QTest.qWait(200)
+        for width, height in harness.SIZES:
+            self.root.setWidth(width)
+            self.root.setHeight(height)
+            QTest.qWait(150)
+            self.assert_inside_window(self.visible_item("reviewCard_MANUAL_PRICE"))                # the seventh card is never clipped
+        self.click("reviewCard_MANUAL_PRICE")                                                      # filter to it: its buttons are then the first on the page
+        self.assertEqual(vm.selectedCategory, "MANUAL_PRICE")
+        self.assertIsNotNone(self.visible_item("reviewManualPriceSection"))
+        self.assertIsNone(self.visible_item("reviewInspectionSection"))                              # the filter hides every other category
+        for width, height in harness.SIZES:
+            self.root.setWidth(width)
+            self.root.setHeight(height)
+            QTest.qWait(150)
+            self.assert_inside_window(self.visible_item("reviewDone_0"))
+            target = os.getenv("MASGOLD_UI_REVIEW_DIR")                                             # an optional look at the real window (not an assertion)
+            if target:
+                self.root.grabWindow().save(str(Path(target) / f"manual-price-review-{width}x{height}.png"))
+        self.click("reviewDone_0")
+        self.wait_until(lambda: done, "reviewed")
+        self.assertEqual(done, ["8"])
+        self.assertEqual(self.requested, [])
 
     def test_an_unidentified_sale_is_settled_from_its_card_with_real_clicks(self):
         self.open_reviews()

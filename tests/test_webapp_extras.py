@@ -163,6 +163,26 @@ class ExtrasTests(unittest.TestCase):
         self.assertEqual(data["sections"][0]["rows"][0]["text"], "بيع بأقل من قيمة الذهب")
         self.assertEqual([r["reviewId"] for sec in data["sections"] for r in sec["rows"]], ["1", ""])     # only the simple reviews can be closed from the iPad
 
+    def test_a_manual_price_review_is_listed_with_its_difference_line_and_can_be_closed_from_the_ipad(self):
+        """Owner 2026-11-29: the manager sees the difference from the automatic price on the iPad too."""
+        class Reviews:
+            def __init__(self, session):
+                pass
+
+            def can_resolve(self, actor=None):
+                return True
+
+            def open_reviews(self, *, _expected_actor=None):
+                return {"MANUAL_PRICE": [{"review_id": 8, "invoice_id": 21, "invoice_number": "26112905", "summary": "سعر ذهب يدوي — فاتورة 26112905 • الفرق عن التلقائي: عيار 24: بيع أعلى بـ 28.57 ج (0.43 بالمئة)",
+                                           "created_at": "2026-11-29", "created_by_name": "admin"}]}
+        with mock.patch("webapp.extras.ManagementReviewService", Reviews):
+            data = self.extras.reviews(self.token)
+        self.assertEqual((data["total"], [s["key"] for s in data["sections"]]), (1, ["MANUAL_PRICE"]))
+        self.assertEqual(data["sections"][0]["title"], "سعر ذهب يدوي")
+        row = data["sections"][0]["rows"][0]
+        self.assertIn("أعلى بـ 28.57 ج", row["text"])
+        self.assertEqual((row["invoiceNumber"], row["reviewId"]), ("26112905", "8"))                # closable with «تمت المراجعة» like the other simple reviews
+
     def test_review_done_needs_the_password_and_reaches_the_service_with_the_session_actor(self):
         calls, outer = [], self
 
