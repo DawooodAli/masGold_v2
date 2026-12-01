@@ -118,6 +118,19 @@ def choose(snapshots, start, end):
     return opening, closing, None
 
 
+def since_first(snapshots, start, end):
+    """Owner 2026-12-01: when the chosen period holds one sheet only (today, or any single day without a later morning sheet) `choose` cannot measure it and the owner would have to widen the period by hand.
+    The automatic answer is the profit since the FIRST sheet ever taken (the opening balance) up to the sheet that stands for the end of the period: (opening flagged `since_first`, closing), or None when
+    there is nothing to measure (no sheet, a single sheet, or the end is stood for by the first sheet itself)."""
+    ordered = sorted(snapshots, key=lambda r: (r["taken_at"], int(r["id"])))
+    if len(ordered) < 2:
+        return None
+    closing = _reference(ordered, end)
+    if closing is None or int(closing["id"]) == int(ordered[0]["id"]):
+        return None
+    return dict(ordered[0], before_first=False, since_first=True), closing
+
+
 def profit(opening, closing):
     """Closing minus opening, part by part (gold in 21K grams, cash and bank in EGP). A positive gold total is a gain."""
     out = {key: _dec(closing[key]) - _dec(opening[key]) for key in (*PARTS, "gold_total_eq21", "cash_egp", "bank_egp")}

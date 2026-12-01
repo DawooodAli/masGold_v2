@@ -520,6 +520,10 @@ class ReportService:
             return {"meaning": [], "tables": [self._unavailable("missing", "بيانات غير متاحة", "جدول لقطات الرصيد غير موجود في مستوى قاعدة البيانات الحالي: طبّق التحديثات.")], "totals": []}
         sheets = [{**dict(r), "taken_at": _dateish(r["taken_at"])} for r in repo.position_snapshots()]
         opening, closing, problem = snapshot_math.choose(sheets, start, end)
+        if problem == "SAME_SNAPSHOT":                                                       # owner 2026-12-01: one sheet in the period (today): measure from the first sheet by itself
+            widened = snapshot_math.since_first(sheets, start, end)
+            if widened:
+                (opening, closing), problem = widened, None
         meaning = ["ربح الذهب = (ذهب آخر الفترة + فلوسها بالذهب − الفلوس اللي علينا بالذهب) − (ذهب أول الفترة + فلوسها بالذهب − الفلوس اللي علينا بالذهب)، بجرام مكافئ عيار 21. الذهب: مخزون + كسر + سبائك + عهدة السوق + ذهب المسوقجية + ذهب الموردين (لنا موجب وعلينا سالب).",
                    "الفلوس بالذهب = (الكاش + البنوك) ÷ سعر بيع المحل لعيار 21 في يوم الجرد؛ فبيع ذهب بكاش أو شراء ذهب بكاش لا يظهر ربحًا أو خسارة لوحده.",
                    "الفلوس اللي علينا = رصيد العملاء «للعميل» + مصنعية الموردين المستحقة (صافي) + رصيد المسوقجي السالب؛ تُحوَّل لذهب بنفس سعر بيع 21 وتُخصم. تُسجَّل في كل جرد جديد؛ والجرد القديم (قبل تسجيلها) تُحسب ديونه من دفاتر الحسابات حتى وقت الجرد.",
@@ -535,6 +539,8 @@ class ReportService:
         def day(row):
             return _dateish(row["taken_at"]).strftime("%Y-%m-%d %H:%M")
         early = " • تنبيه: الفترة تبدأ قبل أول جرد فاستُخدم أول جرد كمرجع" if opening["before_first"] else ""
+        if opening.get("since_first"):
+            early = f" • الفترة المختارة فيها جرد واحد فقط، فعُرض الربح تلقائيًا من أول جرد ({day(opening)[:10]}): ليس ربح يوم واحد"
         grams_text = lambda v: f"{v:+,.3f} جرام" if v else "0.000 جرام"
         money_text = lambda v: f"{v:+,.2f} ج" if v else "0.00 ج"
         price_of = self._sell21_prices(repo)

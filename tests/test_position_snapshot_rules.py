@@ -66,6 +66,31 @@ class ChoiceAndProfitTests(unittest.TestCase):
         self.assertEqual(rules.choose(list(reversed(self.sheets)), datetime(2026, 1, 16), datetime(2026, 1, 31))[2], "SAME_SNAPSHOT")
 
 
+class SinceFirstSheetTests(unittest.TestCase):
+    """Owner 2026-12-01: a period that holds one sheet only (today) must not ask the owner to widen it by hand: the profit is shown from the FIRST sheet ever taken (the opening balance)."""
+
+    def setUp(self):
+        self.sheets = [sheet(1, datetime(2026, 11, 9, 9), "5000", "200000"), sheet(2, datetime(2026, 11, 20, 9), "5100", "210000"), sheet(3, datetime(2026, 12, 1, 9), "5300", "190000")]
+
+    def test_today_with_one_sheet_is_measured_from_the_first_sheet_to_the_latest_one(self):
+        start, end = datetime(2026, 12, 1), datetime(2026, 12, 2)
+        self.assertEqual(rules.choose(self.sheets, start, end)[2], "SAME_SNAPSHOT")                  # the plain rule cannot measure it
+        opening, closing = rules.since_first(self.sheets, start, end)
+        self.assertEqual((opening["id"], closing["id"]), (1, 3))
+        self.assertTrue(opening["since_first"])
+        self.assertFalse(opening["before_first"])
+        self.assertEqual(rules.profit(opening, closing)["gold_total_eq21"], D("300.000"))
+
+    def test_input_order_does_not_matter(self):
+        opening, closing = rules.since_first(list(reversed(self.sheets)), datetime(2026, 12, 1), datetime(2026, 12, 2))
+        self.assertEqual((opening["id"], closing["id"]), (1, 3))
+
+    def test_one_sheet_ever_or_a_closing_that_is_the_first_sheet_gives_nothing_to_measure(self):
+        self.assertIsNone(rules.since_first(self.sheets[:1], datetime(2026, 12, 1), datetime(2026, 12, 2)))     # a single sheet is never a zero profit
+        self.assertIsNone(rules.since_first(self.sheets, datetime(2026, 11, 9), datetime(2026, 11, 10)))        # the latest sheet before the end IS the first one
+        self.assertIsNone(rules.since_first([], datetime(2026, 12, 1), datetime(2026, 12, 2)))
+
+
 class NewCustomerDebtTests(unittest.TestCase):
     """Owner 2026-11-29: only the customer debts that ENTERED from 1 Nov 2026 count as the shop's money."""
 

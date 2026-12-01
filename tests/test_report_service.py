@@ -1149,6 +1149,16 @@ class ProfitTests(Case):
         self.assertEqual(values["ربح الذهب (مكافئ 21)"], "غير متاح")
         self.assertEqual(values["الذهب الفعلي بدون الفلوس — التغير"], "+290.000 جرام")
 
+    def test_a_period_with_one_sheet_is_measured_automatically_from_the_first_sheet(self):
+        # Owner 2026-12-01: «اليوم» holds only today's sheet; the owner must not have to widen the period by hand. The fixture's first sheet is 1 Oct and the latest 1 Nov, so the figure equals the whole-period one.
+        result = self.service.run("profit", {"from": "2026-11-01", "to": "2026-11-01"})
+        values = self.totals(result)
+        self.assertEqual(values["ربح الذهب (مكافئ 21)"], "+289.224 جرام")
+        note = next(t["note"] for t in result["totals"] if t["label"] == "ربح الذهب (مكافئ 21)")
+        self.assertIn("الفترة المختارة فيها جرد واحد فقط", note)
+        self.assertIn("أول جرد (2026-10-01)", note)                                              # said openly: the figure is NOT the profit of that one day
+        self.assertTrue(result["tables"][0]["rows"])
+
     def test_a_loss_reads_as_negative_and_a_single_sheet_is_never_a_zero_profit(self):
         FakeRepo.sheets = FakeRepo.position_snapshots(FakeRepo())[:1]
         result = self.service.run("profit", self.PERIOD)
