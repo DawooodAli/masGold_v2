@@ -14,6 +14,7 @@ from types import MappingProxyType
 from typing import Mapping
 
 from repositories.gold_price_repository import GoldPriceRepository, gold_price_transaction
+from services import shop_price_rules
 from services.authorization_service import AuthorizationService
 from services.gold_price_provider import (
     NormalizedQuote, ProviderError, QuoteValidationError, configured_providers,
@@ -32,6 +33,13 @@ DERIVATION_22K = {
 DERIVATION = {
     "method": "BASE_21_K_DIV_21", "base_karat": 21,
     "formula": "price(K) = price(21K) * K / 21",
+    "rounding": "ROUND_HALF_UP", "decimal_places": 4,
+}
+SHOP_PRICE_PERMISSION = "GOLD_PRICE_SET"
+SHOP_PRICE_REASON = "إدخال سعر من الشريط الجانبي"
+SHOP_DERIVATION = {
+    "method": "SHOP_21K_ENTERED", "base_karat": 21,
+    "formula": "21K = entered; 18K / 24K = automatic price(K) + (entered 21K - automatic 21K), else entered * K / 21",
     "rounding": "ROUND_HALF_UP", "decimal_places": 4,
 }
 
@@ -220,7 +228,8 @@ class GoldPriceService:
         timestamps = [as_utc(r["provider_timestamp"]) for r in rows]
         earliest, latest = min(timestamps), max(timestamps)
         age = max(0, int((now - earliest).total_seconds()))
-        stale = age > int(settings["stale_after_seconds"])
+        manual = first["source_code"] == "MANUAL" or first["activation_type"] == "MANUAL"
+        stale = age > int(settings["stale_after_seconds"]) and not manual     # owner 2026-12-03: an entered (manual) price stays valid until it is changed; only automatic prices go stale
         warnings = list(self._last_warnings) if settings["mode"] == "AUTO" else []
         if self._configuration_error:
             warnings.append(self._configuration_error)
@@ -254,7 +263,114 @@ class GoldPriceService:
 
     def snapshot(self):
         settings, _, _, rows = self._read()
-        return self._snapshot(settings, rows)
+        result = self._snapshot(settings, rows)
+        result["reference"] = self._reference_view(self._read_reference(settings, rows))
+        return result
+
+    # ------------------------------------------------------------------ shop price entry (owner 2026-12-03): the employee types the 21K buy / sell price, the automatic price is information only
+    def _automatic_reference(self, repo, settings, karats, active):
+        """{karat: {buy, sell, at}} of the AUTOMATIC price: the price in force while the engine is still AUTOMATIC, otherwise the quotes the refresh worker recorded as a reference during the last 15 minutes.
+        Empty when there is none (never a guess)."""
+        now = as_utc(self._clock())
+        limit = timedelta(seconds=shop_price_rules.REFERENCE_MAX_AGE_SECONDS)
+        by_id = {int(v): int(k) for k, v in karats.items()}
+        found = {}
+        recent = repo.recent_reference_quotes([karats[k] for k in KARATS if k in karats], now - limit, now + timedelta(seconds=120))
+        for karat_id, row in recent.items():
+            if int(karat_id) in by_id:
+                found[by_id[int(karat_id)]] = {"buy": row["shop_buy_price_per_gram"], "sell": row["shop_sell_price_per_gram"], "at": row["provider_timestamp"]}
+        rows = usable_rows(active)
+        if settings["mode"] == "AUTO" and rows and self._coherent(rows) and rows[0]["source_code"] != "MANUAL":
+            if all(now - as_utc(r["provider_timestamp"]) <= limit for r in rows):
+                for row in rows:
+                    found[int(row["karat_value"])] = {"buy": row["shop_buy_price_per_gram"], "sell": row["shop_sell_price_per_gram"], "at": row["provider_timestamp"]}
+        return {k: v for k, v in found.items() if k in KARATS}
+
+    def _read_reference(self, settings, active):
+        """The automatic reference for display; any read problem (an older schema, a connection) leaves it empty instead of breaking the price card."""
+        try:
+            with self._transaction() as connection:
+                repo = self._repository(connection)
+                return self._automatic_reference(repo, settings, repo.get_karats(), active)
+        except Exception as exc:
+            logging.getLogger(__name__).warning("gold price reference not read: %s", type(exc).__name__)
+            return {}
+
+    @staticmethod
+    def _reference_view(auto):
+        auto21 = auto.get(21) or {}
+        return {"buy21": None if not auto21 else format(Decimal(auto21["buy"]), ".4f"), "sell21": None if not auto21 else format(Decimal(auto21["sell"]), ".4f"),
+                "at": None if not auto21 else as_utc(auto21["at"]).isoformat(), "range_egp": str(shop_price_rules.PRICE_RANGE_EGP)}
+
+    def shop_price_preview(self, buy21, sell21):
+        """The live line under the two fields: the difference from the automatic price in words. A pure read, nothing is saved."""
+        buy, sell = self._shop_values(buy21, sell21)
+        settings, _, _, rows = self._read()
+        auto21 = self._read_reference(settings, rows).get(21)
+        result = shop_price_rules.differences(buy, sell, auto21)
+        text = shop_price_rules.summary(result, {"buy": buy, "sell": sell}, auto21, urgent=result["out_of_range"])
+        return {"diff_buy": None if result["diff_buy"] is None else str(result["diff_buy"]), "diff_sell": None if result["diff_sell"] is None else str(result["diff_sell"]),
+                "out_of_range": result["out_of_range"], "text": text}
+
+    def _shop_values(self, buy21, sell21):
+        buy, sell = self._manual_value(buy21), self._manual_value(sell21)
+        if sell < buy:
+            raise ValueError("سعر بيع المحل يجب ألا يقل عن سعر شراء المحل.")
+        return buy.quantize(PRICE, ROUND_HALF_UP), sell.quantize(PRICE, ROUND_HALF_UP)
+
+    def set_shop_price(self, buy21, sell21, reason="", *, _expected_actor=None):
+        """The employee's price (GOLD_PRICE_SET): published as a MANUAL activation, the mode becomes MANUAL and ONE PRICE_CHANGE review for the manager is written in the SAME transaction. Beyond
+        `PRICE_RANGE_EGP` from the automatic price the price is still saved and the review is urgent; without a recent automatic price it is saved and the review says so."""
+        original = self._actor(_expected_actor)
+        given = self._reason(reason, required=False)
+        buy, sell = self._shop_values(buy21, sell21)
+        with self._transaction() as connection:
+            repo = self._repository(connection)
+            settings = repo.get_settings(lock=True)
+            self._check_settings(settings)
+            actor = self._authorization.require_permission(connection, original, SHOP_PRICE_PERMISSION)
+            sources, karats = repo.get_sources(), repo.get_karats()
+            source = sources.get("MANUAL")
+            if not source or not source["is_enabled"] or source["source_type"] != "MANUAL":
+                raise PriceUnavailable("مصدر التسعير اليدوي غير متاح.")
+            self._check_karats(karats)
+            active = repo.get_active(lock=True)
+            auto = self._automatic_reference(repo, settings, karats, active)
+            now = as_utc(self._clock()).replace(microsecond=0)
+            previous = next(({"buy": r["shop_buy_price_per_gram"], "sell": r["shop_sell_price_per_gram"]} for r in usable_rows(active) if int(r["karat_value"]) == 21), None)
+            auto21 = auto.get(21)
+            guard = shop_price_rules.typo_guard(buy, sell, auto21, previous)
+            if guard["blocked"]:                                                    # a missing zero or an extra digit: nothing is written
+                raise ValueError(shop_price_rules.guard_text(guard["basis"]))
+            compared = shop_price_rules.differences(buy, sell, auto21)
+            derived = shop_price_rules.derive_karat_quotes(buy, sell, auto)
+            quotes = tuple(NormalizedQuote(source_code="MANUAL", karat=karat, shop_buy_price_per_gram=derived[karat]["buy"], shop_sell_price_per_gram=derived[karat]["sell"],
+                                           currency="EGP", unit="GRAM", provider_timestamp=now, fetched_at=now) for karat in KARATS)
+            try:
+                quotes = validate_quotes(quotes, "MANUAL", now)
+            except QuoteValidationError as exc:
+                raise ValueError("تعذر اشتقاق أسعار العيارات الأخرى من هذا السعر؛ راجع سعر الشراء وسعر البيع.") from exc
+            quotes = self._with_derived(quotes, karats)
+            group_id = repo.append_publication(
+                quotes, karat_ids=karats, source_id=source["id"], activation_type="MANUAL", actor=actor, reason=given or SHOP_PRICE_REASON, activated_at=now, derivation=SHOP_DERIVATION)
+            repo.set_mode("MANUAL", actor, given or SHOP_PRICE_REASON, now)
+            entered = {"buy": buy, "sell": sell}
+            auto_prices = None if not auto21 else {"buy": Decimal(auto21["buy"]), "sell": Decimal(auto21["sell"])}
+            methods = {karat: derived[karat]["method"] for karat in (18, 24)}
+            urgent = compared["out_of_range"]
+            repo.insert_price_change_review(
+                shop_price_rules.summary(compared, entered, auto_prices, urgent),
+                shop_price_rules.review_details(compared, entered, auto_prices, previous, methods, given, now, auto_at=None if not auto21 else as_utc(auto21["at"])), actor.user_id)
+            saved_settings, saved_rows = repo.get_settings(), usable_rows(repo.get_active())
+            if (saved_settings["mode"] != "MANUAL" or not self._coherent(saved_rows)
+                    or any(row["quote_group_id"] != group_id or row["source_code"] != "MANUAL" for row in saved_rows)):
+                raise PriceUnavailable("تعذر التحقق من حفظ السعر؛ لم يتم اعتماد التغيير.")
+            saved_snapshot = self._snapshot(saved_settings, saved_rows)
+            saved_snapshot["reference"] = self._reference_view(auto)
+            if not self._session.is_current(original):
+                raise PermissionError("انتهت جلسة الدخول.")
+        self._last_error, self._last_warnings = "", ()
+        return saved_snapshot
 
     @staticmethod
     def _manual_value(value):
@@ -559,7 +675,7 @@ class GoldPriceService:
             if settings["mode"] == "MANUAL":
                 self._last_error, self._last_warnings = "", ()
                 self._record_reference(settings, sources)
-                return self._snapshot(settings, active)
+                return self.snapshot()
             try:
                 source, quotes, kind, warnings = self._candidate(settings, sources, active)
                 self._publish_auto(original, settings, source, quotes, kind)

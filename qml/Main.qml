@@ -283,6 +283,7 @@ ApplicationWindow {
                                 spacing: 6
                                 GoldPriceButton {
                                     objectName: "goldModeAutoChoice"
+                                    visible: false                                           // owner 2026-12-03: the automatic price is information only; the service method stays
                                     text: "تلقائي"
                                     primaryAction: goldPriceVM.mode !== "MANUAL"
                                     enabled: !goldPriceVM.busy
@@ -480,7 +481,7 @@ ApplicationWindow {
                     }
                     GoldPriceButton {
                         objectName: "goldReturnAutoButton"
-                        visible: goldPriceVM.canManage && goldPriceVM.mode === "MANUAL"
+                        visible: false                                                       // owner 2026-12-03: the automatic price is information only; the service method stays
                         enabled: !goldPriceVM.busy
                         text: "العودة للتلقائي"
                         onClicked: goldAutoConfirmation.open()
@@ -2594,6 +2595,7 @@ ApplicationWindow {
                         }
                         RowLayout {
                             Layout.fillWidth: true
+                            visible: !goldPriceVM.canSetPrice
                             layoutDirection: Qt.RightToLeft
                             GoldPriceLabel { value: "بيع"; color: theme.priceSell; font.pixelSize: theme.fontBodyStrong; wrapMode: Text.NoWrap }
                             Item { Layout.fillWidth: true }
@@ -2605,6 +2607,7 @@ ApplicationWindow {
                         }
                         RowLayout {
                             Layout.fillWidth: true
+                            visible: !goldPriceVM.canSetPrice
                             layoutDirection: Qt.RightToLeft
                             GoldPriceLabel { value: "شراء"; color: theme.priceBuy; font.pixelSize: theme.fontBodyStrong; wrapMode: Text.NoWrap }
                             Item { Layout.fillWidth: true }
@@ -2612,6 +2615,123 @@ ApplicationWindow {
                                 objectName: "goldTopBuy"
                                 value: goldPriceVM.headlineBuy; color: theme.priceBuy
                                 font.bold: true; font.pixelSize: theme.fontPageTitle; wrapMode: Text.NoWrap
+                            }
+                        }
+                        // Owner 2026-12-03: the employee types the 21K shop price right here. The two fields start from the price in force (what invoices use); «اعتماد السعر» and the live difference
+                        // from the automatic price appear only once something was edited. The automatic price below is information only. Nothing is computed in QML: the ViewModel says the difference.
+                        // A new session (`entryEpoch`) wipes whatever a previous user typed; a price changed by a colleague while editing is flagged; Enter saves like the button; a save pressed during a
+                        // provider refresh waits for it (the ViewModel queues it).
+                        ColumnLayout {
+                            id: shopEntry
+                            objectName: "shopPriceEntry"
+                            Layout.fillWidth: true
+                            visible: goldPriceVM.canSetPrice
+                            spacing: 2
+                            property bool dirty: false
+                            property bool pendingSave: false
+                            property int epoch: -1
+                            property string baseBuy: ""
+                            property string baseSell: ""
+                            readonly property bool priceMoved: dirty && (goldPriceVM.entryBuy !== baseBuy || goldPriceVM.entrySell !== baseSell)
+                            function resetFields() {
+                                shopBuyField.text = goldPriceVM.entryBuy
+                                shopSellField.text = goldPriceVM.entrySell
+                                baseBuy = goldPriceVM.entryBuy
+                                baseSell = goldPriceVM.entrySell
+                                dirty = false
+                            }
+                            function refreshDirty() {
+                                dirty = shopBuyField.text !== baseBuy || shopSellField.text !== baseSell
+                            }
+                            function save() {
+                                if (!dirty || goldPriceVM.shopBusy)
+                                    return
+                                pendingSave = goldPriceVM.setShopPrice(shopBuyField.text, shopSellField.text)
+                            }
+                            Component.onCompleted: { epoch = goldPriceVM.entryEpoch; resetFields() }
+                            Connections {
+                                target: goldPriceVM
+                                function onChanged() {
+                                    if (goldPriceVM.entryEpoch !== shopEntry.epoch) {
+                                        shopEntry.epoch = goldPriceVM.entryEpoch
+                                        shopEntry.pendingSave = false
+                                        shopEntry.resetFields()
+                                        return
+                                    }
+                                    if (shopEntry.pendingSave && !goldPriceVM.shopBusy) {
+                                        shopEntry.pendingSave = false
+                                        if (!goldPriceVM.shopMessageIsError) shopEntry.dirty = false
+                                    }
+                                    if (!shopEntry.dirty) shopEntry.resetFields()
+                                }
+                            }
+                            RowLayout {
+                                Layout.fillWidth: true
+                                layoutDirection: Qt.RightToLeft
+                                GoldPriceLabel { value: "بيع"; color: theme.priceSell; font.pixelSize: theme.fontBodyStrong; wrapMode: Text.NoWrap }
+                                Item { Layout.fillWidth: true }
+                                GoldPriceInput {
+                                    id: shopSellField
+                                    objectName: "shopSellField"
+                                    Layout.preferredWidth: 118
+                                    Layout.preferredHeight: 28
+                                    color: theme.priceSell
+                                    font.bold: true
+                                    font.pixelSize: theme.fontBodyStrong
+                                    onTextEdited: shopEntry.refreshDirty()
+                                    onAccepted: shopEntry.save()
+                                }
+                            }
+                            RowLayout {
+                                Layout.fillWidth: true
+                                layoutDirection: Qt.RightToLeft
+                                GoldPriceLabel { value: "شراء"; color: theme.priceBuy; font.pixelSize: theme.fontBodyStrong; wrapMode: Text.NoWrap }
+                                Item { Layout.fillWidth: true }
+                                GoldPriceInput {
+                                    id: shopBuyField
+                                    objectName: "shopBuyField"
+                                    Layout.preferredWidth: 118
+                                    Layout.preferredHeight: 28
+                                    color: theme.priceBuy
+                                    font.bold: true
+                                    font.pixelSize: theme.fontBodyStrong
+                                    onTextEdited: shopEntry.refreshDirty()
+                                    onAccepted: shopEntry.save()
+                                }
+                            }
+                            GoldPriceLabel {
+                                objectName: "shopPriceMoved"
+                                Layout.fillWidth: true
+                                visible: shopEntry.priceMoved
+                                value: "السعر الحالي اتغيّر أثناء التعديل: شراء " + goldPriceVM.entryBuy + " • بيع " + goldPriceVM.entrySell
+                                color: theme.priceWarning
+                                font.pixelSize: theme.fontTableHeader
+                            }
+                            GoldPriceLabel {
+                                objectName: "shopPriceDiff"
+                                Layout.fillWidth: true
+                                visible: shopEntry.dirty && value.length > 0
+                                value: { var automatic = goldPriceVM.autoBuy21 + goldPriceVM.autoSell21; return goldPriceVM.shopPriceDifference(shopBuyField.text, shopSellField.text) }
+                                color: { var automatic = goldPriceVM.autoBuy21 + goldPriceVM.autoSell21; return goldPriceVM.shopPriceOutOfRange(shopBuyField.text, shopSellField.text) ? theme.priceWarning : theme.textMuted }
+                                font.pixelSize: theme.fontTableHeader
+                            }
+                            GoldPriceButton {
+                                objectName: "shopPriceSave"
+                                Layout.fillWidth: true
+                                implicitHeight: 28
+                                visible: shopEntry.dirty
+                                enabled: { var automatic = goldPriceVM.autoBuy21 + goldPriceVM.autoSell21 + goldPriceVM.entryBuy; return !goldPriceVM.shopBusy && !goldPriceVM.shopPriceBlocked(shopBuyField.text, shopSellField.text) }
+                                primaryAction: true
+                                text: "اعتماد السعر"
+                                onClicked: shopEntry.save()
+                            }
+                            GoldPriceLabel {
+                                objectName: "shopPriceMessage"
+                                Layout.fillWidth: true
+                                visible: value.length > 0
+                                value: goldPriceVM.shopMessage
+                                color: goldPriceVM.shopMessageIsError ? theme.priceError : goldPriceVM.shopBusy ? theme.textSecondary : theme.statusSuccess
+                                font.pixelSize: theme.fontTableHeader
                             }
                         }
                         GoldPriceLabel {
@@ -2624,33 +2744,13 @@ ApplicationWindow {
                             elide: Text.ElideLeft
                             wrapMode: Text.NoWrap
                         }
-                        // Owner 2026-10-30: the mode choice sits next to the price. «يدوي» opens the price window on the manual form (the mode changes only when a manual
-                        // price is approved); «تلقائي» opens it on the usual confirmation. Shown for those who may manage prices.
-                        RowLayout {
+                        // Owner 2026-12-03: the automatic (GoldTimo) price is shown for information only; invoices use the price typed above. The تلقائي / يدوي switch of 2026-10-30 is gone.
+                        GoldPriceLabel {
+                            objectName: "goldTopAutoLine"
                             Layout.fillWidth: true
-                            Layout.topMargin: 3
-                            layoutDirection: Qt.RightToLeft
-                            spacing: 6
-                            Repeater {
-                                model: goldPriceVM.canManage ? [{ code: "AUTO", text: "تلقائي" }, { code: "MANUAL", text: "يدوي" }] : []
-                                delegate: Rectangle {
-                                    required property var modelData
-                                    readonly property bool current: modelData.code === "MANUAL" ? goldPriceVM.mode === "MANUAL" : goldPriceVM.mode !== "MANUAL"
-                                    objectName: "goldTopMode_" + modelData.code
-                                    Layout.fillWidth: true
-                                    Layout.preferredHeight: 24
-                                    radius: 4
-                                    color: current ? theme.gold : "transparent"
-                                    border.color: current ? theme.gold : theme.border
-                                    GoldPriceLabel { anchors.centerIn: parent; value: parent.modelData.text; font.pixelSize: theme.fontTableHeader; wrapMode: Text.NoWrap
-                                                     color: parent.current ? theme.bgPrimary : theme.textPrimary }
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: root.openGoldPriceFor(parent.modelData.code)
-                                    }
-                                }
-                            }
+                            value: "التلقائي (للمعلومية)" + (goldPriceVM.autoAgeText !== "—" ? " • منذ " + goldPriceVM.autoAgeText : "") + "\nشراء " + goldPriceVM.autoBuy21 + " • بيع " + goldPriceVM.autoSell21
+                            color: theme.textMuted
+                            font.pixelSize: theme.fontTableHeader
                         }
                     }
                 }

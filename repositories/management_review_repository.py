@@ -12,7 +12,7 @@ from repositories.invoice_lifecycle_repository import exchange_code
 
 
 REVIEW_TYPES = ("INVENTORY_MATCH", "MAKING_PRICE", "CASH_SETTLEMENT", "OLD_GOLD_DISCOUNT",
-                "RETURNED_ITEM_INSPECTION", "RETURN_APPROVAL", "MANUAL_PRICE")
+                "RETURNED_ITEM_INSPECTION", "RETURN_APPROVAL", "MANUAL_PRICE", "PRICE_CHANGE")
 INSPECTION = "RETURNED_ITEM_INSPECTION"
 REFERENCE_TYPE = "MANAGEMENT_REVIEW"
 
@@ -54,13 +54,15 @@ class ManagementReviewRepository(BaseRepository):
                 (SELECT COUNT(*) FROM management_reviews
                   WHERE review_type = 'RETURN_APPROVAL' AND review_status = 'OPEN') AS return_approval,
                 (SELECT COUNT(*) FROM management_reviews
-                  WHERE review_type = 'MANUAL_PRICE' AND review_status = 'OPEN') AS manual_price
+                  WHERE review_type = 'MANUAL_PRICE' AND review_status = 'OPEN') AS manual_price,
+                (SELECT COUNT(*) FROM management_reviews
+                  WHERE review_type = 'PRICE_CHANGE' AND review_status = 'OPEN') AS price_change
             """)
         return {"INVENTORY_MATCH": int(row["inventory_match"]), "MAKING_PRICE": int(row["making_price"]),
                 "CASH_SETTLEMENT": int(row["cash_settlement"]),
                 "OLD_GOLD_DISCOUNT": int(row["old_gold_discount"]),
                 INSPECTION: int(row["inspection"]), "RETURN_APPROVAL": int(row["return_approval"]),
-                "MANUAL_PRICE": int(row["manual_price"])}
+                "MANUAL_PRICE": int(row["manual_price"]), "PRICE_CHANGE": int(row["price_change"])}
 
     def open_return_approvals(self):
         from repositories.invoice_return_repository import InvoiceReturnRepository
@@ -336,7 +338,7 @@ class ManagementReviewRepository(BaseRepository):
             """
             SELECT id AS review_id, review_type, review_status, invoice_id
             FROM management_reviews
-            WHERE id = %s AND review_type IN ('MAKING_PRICE', 'CASH_SETTLEMENT', 'OLD_GOLD_DISCOUNT', 'MANUAL_PRICE')
+            WHERE id = %s AND review_type IN ('MAKING_PRICE', 'CASH_SETTLEMENT', 'OLD_GOLD_DISCOUNT', 'MANUAL_PRICE', 'PRICE_CHANGE')
             FOR UPDATE
             """, (int(review_id),))
         return None if row is None else _stringify(row)
@@ -347,7 +349,7 @@ class ManagementReviewRepository(BaseRepository):
             UPDATE management_reviews
             SET review_status = 'RESOLVED', resolved_by_user_id = %s, resolved_at = %s
             WHERE id = %s AND review_status = 'OPEN'
-              AND review_type IN ('MAKING_PRICE', 'CASH_SETTLEMENT', 'OLD_GOLD_DISCOUNT', 'MANUAL_PRICE')
+              AND review_type IN ('MAKING_PRICE', 'CASH_SETTLEMENT', 'OLD_GOLD_DISCOUNT', 'MANUAL_PRICE', 'PRICE_CHANGE')
             """, (resolved_by_user_id, resolved_at, int(review_id)))
         return rowcount == 1
 

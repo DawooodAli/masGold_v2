@@ -57,7 +57,7 @@ class MigrationContractTests(unittest.TestCase):
         self.assertIn("MIGRATION_111_REFUSED_missing_110", self.forward)
         self.assertRegex(self.forward, r"INSERT INTO schema_migrations\(version,name\) VALUES \(111,")
         self.assertLessEqual(len(re.search(r"VALUES \(111,'([^']*)'", self.forward).group(1)), 150)
-        self.assertEqual(len({f.name: f for f in load_chain(require_committed=False)}), 113)
+        self.assertEqual(len({f.name: f for f in load_chain(require_committed=False)}), 114)
 
     def test_only_the_waived_columns_and_the_two_checks_change_and_every_step_is_re_run_safe(self):
         for table in ("invoice_lifecycle_transactions", "invoice_returns"):

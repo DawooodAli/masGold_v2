@@ -183,6 +183,26 @@ class ExtrasTests(unittest.TestCase):
         self.assertIn("أعلى بـ 28.57 ج", row["text"])
         self.assertEqual((row["invoiceNumber"], row["reviewId"]), ("26112905", "8"))                # closable with «تمت المراجعة» like the other simple reviews
 
+    def test_a_price_change_review_is_listed_with_its_urgent_summary_and_can_be_closed_from_the_ipad(self):
+        """Owner 2026-12-03: every shop price change reaches the manager on the iPad too; an urgent one says so first."""
+        class Reviews:
+            def __init__(self, session):
+                pass
+
+            def can_resolve(self, actor=None):
+                return True
+
+            def open_reviews(self, *, _expected_actor=None):
+                return {"PRICE_CHANGE": [{"review_id": 12, "invoice_id": None, "invoice_number": None, "created_at": "2026-12-03", "created_by_name": "كاشير",
+                                          "summary": "تنبيه عاجل — سعر عيار 21: شراء 5,800.00 • بيع 5,850.00 • التلقائي: شراء 5,740.00 • بيع 5,800.00 • الفرق: شراء أعلى بـ 60.00 ج، بيع أعلى بـ 50.00 ج"}]}
+        with mock.patch("webapp.extras.ManagementReviewService", Reviews):
+            data = self.extras.reviews(self.token)
+        self.assertEqual((data["total"], [s["key"] for s in data["sections"]]), (1, ["PRICE_CHANGE"]))
+        self.assertEqual(data["sections"][0]["title"], "تغيير سعر ذهب")
+        row = data["sections"][0]["rows"][0]
+        self.assertTrue(row["text"].startswith("تنبيه عاجل"))
+        self.assertEqual((row["invoiceNumber"], row["invoiceId"], row["reviewId"]), ("", "", "12"))      # no invoice; closable with «تمت المراجعة» like the other simple reviews
+
     def test_review_done_needs_the_password_and_reaches_the_service_with_the_session_actor(self):
         calls, outer = [], self
 

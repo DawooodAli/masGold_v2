@@ -22,7 +22,7 @@ class MigrationContractTests(unittest.TestCase):
         self.assertIn("MIGRATION_113_REFUSED_missing_112", self.forward)
         self.assertRegex(self.forward, r"INSERT INTO schema_migrations\(version,name\) VALUES \(113,")
         self.assertLessEqual(len(re.search(r"VALUES \(113,'([^']*)'", self.forward).group(1)), 150)
-        self.assertEqual(len({f.name: f for f in load_chain(require_committed=False)}), 113)
+        self.assertEqual(len({f.name: f for f in load_chain(require_committed=False)}), 114)
 
     def test_the_reference_table_is_insert_only_with_one_row_per_karat_and_provider_time(self):
         table = self.model.tables["gold_price_reference_quotes"]

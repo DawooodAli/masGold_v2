@@ -137,6 +137,22 @@ class GoldPriceRepositoryTests(unittest.TestCase):
         self.assertEqual(params[:2], (8, 9))
         self.assertEqual(self.repository.recent_reference_quotes([], UTC_NOW, UTC_NOW), {})
 
+    def test_a_price_change_review_is_one_insert_with_bound_parameters_and_no_invoice(self):
+        """Shop price entry (owner 2026-12-03): every price change is one PRICE_CHANGE management review, written in the same transaction as the publication."""
+        details = {"entered": {"buy": Decimal("5760.00")}, "occurred_at": UTC_NOW, "reason": "السوق اتحرك"}
+        with gold_price_transaction():
+            review_id = self.repository.insert_price_change_review("تنبيه عاجل — سعر عيار 21", details, 17)
+            self.assertEqual(self.connection.committed, [])
+        (sql, params), = [(s, p) for s, p in self.connection.committed if "management_reviews" in s]
+        self.assertTrue(" ".join(sql.split()).startswith("INSERT INTO management_reviews (review_type, summary, details_json, created_by_user_id)"))
+        self.assertIn("'PRICE_CHANGE'", sql)
+        self.assertNotIn("invoice_id", sql)                                    # a price change belongs to no invoice
+        self.assertEqual((params[0], params[2]), ("تنبيه عاجل — سعر عيار 21", 17))
+        self.assertIn('"buy":"5760.00"', params[1])                            # Decimals stay exact strings, the time is ISO
+        self.assertIn(UTC_NOW.isoformat(), params[1])
+        self.assertIn("السوق اتحرك", params[1])
+        self.assertEqual(review_id, self.connection.next_id)
+
     def test_complete_set_is_one_transaction_and_preserves_decimal_and_actor_audit(self):
         with gold_price_transaction():
             group = self.publish()

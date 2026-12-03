@@ -157,6 +157,7 @@ class ManagementReviewService:
                     "CASH_SETTLEMENT": repository.open_reviews("CASH_SETTLEMENT"),
                     "OLD_GOLD_DISCOUNT": repository.open_reviews("OLD_GOLD_DISCOUNT"),
                     "MANUAL_PRICE": repository.open_reviews("MANUAL_PRICE"),
+                    "PRICE_CHANGE": repository.open_reviews("PRICE_CHANGE"),
                     INSPECTION: [with_scrap_story(row) for row in repository.open_inspections()],
                     "RETURN_APPROVAL": repository.open_return_approvals()}
         try:

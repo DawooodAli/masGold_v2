@@ -811,7 +811,8 @@ Item {
         property int rowIndex: 0
         readonly property var groups: review.groups || []
         readonly property bool outside: groups.some(function (g) { return g.status === "OUT_OF_RANGE" })
-        readonly property color tone: outside ? theme.red : theme.amber
+        readonly property bool urgent: review.urgent === true                    // a shop price change beyond the 30 EGP range
+        readonly property color tone: (outside || urgent) ? theme.red : theme.amber
         Layout.fillWidth: true
         implicitHeight: cardBody.implicitHeight + 20
         color: cardArea.containsMouse ? theme.panelHover : theme.bgSecondary
@@ -1716,6 +1717,16 @@ Item {
                     count: reviewsVM.discountReviews.length
                     Repeater {
                         model: reviewsVM.discountReviews
+                        ReviewCard { review: modelData; rowIndex: index }
+                    }
+                }
+                Section {
+                    objectName: "reviewPriceChangeSection"
+                    visible: (reviewsVM.selectedCategory === "" && count > 0) || reviewsVM.selectedCategory === "PRICE_CHANGE"
+                    title: "تغيير سعر الذهب"
+                    count: reviewsVM.priceChangeReviews.length
+                    Repeater {
+                        model: reviewsVM.priceChangeReviews
                         ReviewCard { review: modelData; rowIndex: index }
                     }
                 }

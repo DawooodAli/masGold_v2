@@ -383,6 +383,7 @@ refresh 60 s, stale 300 s, max deviation 5%). A normal app run publishes
 GoldTimo prices in the background; this is expected.
 
 - Do not switch AUTO/MANUAL without explicit approval.
+- **Owner 2026-12-03 (shop price entry, migration 114):** the employee types the 21K shop buy and sell price in the sidebar card (permission `GOLD_PRICE_SET`, rechecked by the service); that price is the invoice price and the engine stays in MANUAL mode from the first entry. The automatic GoldTimo price is information and the yardstick of the manager's `PRICE_CHANGE` review only (beyond 30 EGP the price is still saved and the review is urgent; a price MORE than 10 percent away from the automatic price, or from the price in force when there is no automatic one, is refused as a typo; an entered price never goes stale, it stays valid until it is changed). Do not use the automatic price for an invoice.
 - Never delete or rewrite historical quotes/activations; they are audit history.
 - Test Connection remains fetch-only.
 
@@ -816,7 +817,7 @@ using Git (`git branch --show-current`, `git log --oneline -10`, `git status`); 
 report unexpected files or commits. Do not treat any commit hash in this document as the
 current HEAD. Read both `AGENTS.md` and `CLAUDE.md`.
 
-- Schema chain: migrations `001–113` in `database/schema`; next migration is `114`
+- Schema chain: migrations `001–114` in `database/schema`; next migration is `115`
   unless later repository state proves otherwise. Already-applied migrations are
   immutable, including 019–056. `database/migrations/*.sql` are historical prototypes
   (see its README) and are never applied. Future schema work needs the next forward migration,

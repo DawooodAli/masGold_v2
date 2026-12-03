@@ -174,7 +174,10 @@ class GoldPriceWorkerTests(QtPriceTestCase):
         count = len(self.service.calls)
         self.vm.refresh()
         self.wait_until(lambda: not self.vm.busy)
-        self.assertEqual(len(self.service.calls), count)
+        # Owner 2026-12-03: in MANUAL mode the periodic read is still the service refresh, which only RECORDS the automatic quotes as a reference (it never publishes them: the service tests
+        # `test_manual_mode_cannot_be_overwritten_by_auto` pins that); without it the comparison with the automatic price would always be unavailable.
+        self.assertEqual(self.service.calls[count:], [("refresh",)])
+        self.assertEqual(self.vm.mode, "MANUAL")
         self.vm.returnToAuto("")
         self.wait_until(lambda: self.vm.mode == "AUTO" and not self.vm.busy)
         self.assertIn(("auto", ""), self.service.calls)

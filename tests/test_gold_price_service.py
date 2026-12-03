@@ -34,6 +34,7 @@ class Store:
         self.active, self.history, self.audit = [], [], []
         self.publications = 0
         self.reference = []                                                  # migration 113: the automatic quotes recorded while the engine is MANUAL
+        self.reviews = []                                                    # migration 114: the PRICE_CHANGE management reviews of the shop price entry
         self.fail_publish = False
         self.commits, self.rollbacks, self.transactions = 0, 0, 0
         self.lock_requests = []
@@ -41,13 +42,13 @@ class Store:
     @contextmanager
     def transaction(self):
         with self.lock:
-            previous = deepcopy((self.settings, self.active, self.history, self.audit, self.publications))
+            previous = deepcopy((self.settings, self.active, self.history, self.audit, self.publications, self.reviews))
             self.transactions += 1
             try:
                 yield SimpleNamespace(in_transaction=True)
                 self.commits += 1
             except BaseException:
-                self.settings, self.active, self.history, self.audit, self.publications = previous
+                self.settings, self.active, self.history, self.audit, self.publications, self.reviews = previous
                 self.rollbacks += 1
                 raise
             finally:
@@ -107,6 +108,10 @@ class MemoryRepository:
 
     def append_rejection(self, source_code, message, occurred_at):
         self.store.audit.append(dict(rejection=source_code, message=message))
+
+    def insert_price_change_review(self, summary, details, user_id):
+        self.store.reviews.append(dict(summary=summary, details=deepcopy(details), user_id=user_id))
+        return len(self.store.reviews)
 
     def append_reference_quotes(self, source_id, quotes, karat_ids, seen_at):
         written = 0

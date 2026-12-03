@@ -306,6 +306,12 @@ class GoldPriceRepository(BaseRepository):
             found.setdefault(int(row["karat_id"]), row)
         return found
 
+    def insert_price_change_review(self, summary, details, user_id):
+        """The manager's review of one shop price change (owner 2026-12-03, migration 114): written in the SAME transaction as the publication. No invoice. Returns the new review id."""
+        return self._execute(
+            "INSERT INTO management_reviews (review_type, summary, details_json, created_by_user_id) VALUES ('PRICE_CHANGE', %s, %s, %s)",
+            (str(summary)[:500], _json(details), int(user_id)))
+
     def append_rejection(self, source_code, message, occurred_at):
         """Record a controlled validation error, never a raw response or credentials."""
         # URLs and common credential-bearing fields must not leak through an error.

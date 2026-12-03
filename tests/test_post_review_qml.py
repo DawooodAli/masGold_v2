@@ -133,6 +133,54 @@ class ManagerReviewPageTests(harness.InvoicePageTests):
         self.assertEqual(done, ["5"])
         self.assertEqual(self.requested, [])                            # the button never navigates to the invoice
 
+    def test_a_price_change_review_says_urgent_and_is_closed_with_reviewed(self):
+        """Owner 2026-12-03: every shop price change reaches the manager with the automatic price next to it; one beyond 30 EGP is urgent."""
+        self.open_reviews()
+        vm = self.reviews_vm
+        vm._reviews["MAKING_PRICE"], vm._counts["MAKING_PRICE"] = [], 0                              # this card's buttons are then the only reviewDone_0 on the page
+        vm._reviews["PRICE_CHANGE"] = [{
+            "review_id": "12", "invoice_id": None, "invoice_number": None, "summary": "تنبيه عاجل — سعر عيار 21", "created_at": datetime(2026, 12, 3, 10, 5), "created_by_name": "كاشير",
+            "details_json": {"entered": {"buy": "5800.00", "sell": "5850.00"}, "auto": {"buy": "5740.00", "sell": "5800.00"}, "auto_available": True, "diff_buy": "60.00", "diff_sell": "50.00",
+                             "out_of_range": True, "range_egp": "30", "previous": {"buy": "5700.0000", "sell": "5750.0000"}, "methods": {"18": "OFFSET", "24": "OFFSET"}, "reason": "السوق اتحرك"}}]
+        vm._counts["PRICE_CHANGE"] = 1
+        vm.changed.emit()
+        row = vm.priceChangeReviews[0]
+        self.assertEqual((row["reviewId"], row["invoiceId"], row["urgent"]), ("12", "", True))
+        self.assertEqual(row["title"], "تنبيه عاجل • سعر عيار 21: شراء أعلى بـ 60.00 ج")
+        for needle in ("السعر الجديد: شراء 5,800.00 ج • بيع 5,850.00 ج", "التلقائي (للمعلومية): شراء 5,740.00 ج", "الفرق: شراء أعلى بـ 60.00 ج • بيع أعلى بـ 50.00 ج", "السعر السابق", "السبب: السوق اتحرك"):
+            self.assertIn(needle, row["details"])
+        cards = {c["code"]: (c["count"], c["pending"]) for c in vm.dashboardCards}
+        self.assertEqual(cards["PRICE_CHANGE"], (1, True))
+        done = []
+
+        class Service:
+            def mark_reviewed(self, review_id, *, _expected_actor=None):
+                done.append(review_id)
+                return {"review_id": review_id, "review_type": "PRICE_CHANGE"}
+        vm._service = Service()
+        QTest.qWait(200)
+        for width, height in harness.SIZES:
+            self.root.setWidth(width)
+            self.root.setHeight(height)
+            QTest.qWait(150)
+            self.assert_inside_window(self.visible_item("reviewCard_PRICE_CHANGE"))                # the eighth card is never clipped
+        self.click("reviewCard_PRICE_CHANGE")
+        self.assertEqual(vm.selectedCategory, "PRICE_CHANGE")
+        self.assertIsNotNone(self.visible_item("reviewPriceChangeSection"))
+        self.assertIsNone(self.visible_item("reviewManualPriceSection"))                             # the filter hides every other category
+        for width, height in harness.SIZES:
+            self.root.setWidth(width)
+            self.root.setHeight(height)
+            QTest.qWait(150)
+            self.assert_inside_window(self.visible_item("reviewDone_0"))
+            target = os.getenv("MASGOLD_UI_REVIEW_DIR")                                             # an optional look at the real window (not an assertion)
+            if target:
+                self.root.grabWindow().save(str(Path(target) / f"price-change-review-{width}x{height}.png"))
+        self.click("reviewDone_0")
+        self.wait_until(lambda: done, "reviewed")
+        self.assertEqual(done, ["12"])
+        self.assertEqual(self.requested, [])                                                         # no invoice: the card never navigates
+
     def test_a_manual_price_review_shows_the_difference_from_the_automatic_price_and_is_closed_with_reviewed(self):
         """Owner 2026-11-29: an invoice saved with a MANUAL gold price reaches the manager with the difference from the automatic price."""
         self.open_reviews()

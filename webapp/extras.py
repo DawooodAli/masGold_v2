@@ -42,8 +42,8 @@ logger = logging.getLogger("webapp")
 MAX_TEXT = 100
 SALES_CARDS = (report_labels.SALES_VALUE, report_labels.OLD_GOLD_VALUE, report_labels.RETURN_VALUE, report_labels.COLLECTED)
 SCRAP_KARATS = (18, 21, 22, 24)
-SIMPLE_REVIEWS = ("MAKING_PRICE", "CASH_SETTLEMENT", "OLD_GOLD_DISCOUNT", "MANUAL_PRICE")                 # the reviews a manager closes with «تمت المراجعة»
-REVIEW_TITLES = (("MAKING_PRICE", "مراجعة سعر ومصنعية"), ("CASH_SETTLEMENT", "تسوية فرق نقدي"), ("OLD_GOLD_DISCOUNT", "خصم كسر"), ("MANUAL_PRICE", "سعر ذهب يدوي"),
+SIMPLE_REVIEWS = ("MAKING_PRICE", "CASH_SETTLEMENT", "OLD_GOLD_DISCOUNT", "MANUAL_PRICE", "PRICE_CHANGE")                 # the reviews a manager closes with «تمت المراجعة»
+REVIEW_TITLES = (("MAKING_PRICE", "مراجعة سعر ومصنعية"), ("CASH_SETTLEMENT", "تسوية فرق نقدي"), ("OLD_GOLD_DISCOUNT", "خصم كسر"), ("MANUAL_PRICE", "سعر ذهب يدوي"), ("PRICE_CHANGE", "تغيير سعر ذهب"),
                  ("INVENTORY_MATCH", "قطع يدوية تحتاج مطابقة بالمخزون"), ("INSPECTION", "فحص بضاعة مرتجعة"), ("RETURN_APPROVAL", "موافقات مرتجع بعد 72 ساعة"))
 
 

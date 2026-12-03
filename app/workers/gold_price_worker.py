@@ -26,7 +26,7 @@ class GoldPriceWorker(QThread):
                 return
             operation = getattr(self._service, {
                 "snapshot": "snapshot", "refresh": "refresh",
-                "manual": "activate_manual", "auto": "return_to_auto",
+                "manual": "activate_manual", "auto": "return_to_auto", "shop": "set_shop_price",
             }[self._operation])
             if self._operation == "snapshot":
                 result = operation(*self._payload)
@@ -49,6 +49,8 @@ class GoldPriceWorker(QThread):
     def _failure_message(self):
         if self._operation == "manual":
             return "تعذر تأكيد اعتماد السعر اليدوي. حدّث الأسعار للتحقق من آخر حالة محفوظة ثم أعد المحاولة."
+        if self._operation == "shop":
+            return "تعذر اعتماد السعر. حدّث الأسعار للتحقق من آخر حالة محفوظة ثم أعد المحاولة."
         return "تعذر تحديث أسعار الذهب. بقيت آخر أسعار معتمدة محفوظة؛ أعد المحاولة."
 
     def _report_failure(self, exc):
