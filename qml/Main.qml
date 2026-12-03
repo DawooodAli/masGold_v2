@@ -2668,16 +2668,16 @@ ApplicationWindow {
                             RowLayout {
                                 Layout.fillWidth: true
                                 layoutDirection: Qt.RightToLeft
-                                GoldPriceLabel { value: "بيع"; color: theme.priceSell; font.pixelSize: theme.fontBodyStrong; wrapMode: Text.NoWrap }
+                                GoldPriceLabel { value: "بيع"; color: theme.priceSell; font.pixelSize: theme.fontSection; wrapMode: Text.NoWrap }
                                 Item { Layout.fillWidth: true }
                                 GoldPriceInput {
                                     id: shopSellField
                                     objectName: "shopSellField"
-                                    Layout.preferredWidth: 118
-                                    Layout.preferredHeight: 28
+                                    Layout.preferredWidth: 140
+                                    Layout.preferredHeight: 38
                                     color: theme.priceSell
                                     font.bold: true
-                                    font.pixelSize: theme.fontBodyStrong
+                                    font.pixelSize: theme.fontPageTitle
                                     onTextEdited: shopEntry.refreshDirty()
                                     onAccepted: shopEntry.save()
                                 }
@@ -2685,16 +2685,16 @@ ApplicationWindow {
                             RowLayout {
                                 Layout.fillWidth: true
                                 layoutDirection: Qt.RightToLeft
-                                GoldPriceLabel { value: "شراء"; color: theme.priceBuy; font.pixelSize: theme.fontBodyStrong; wrapMode: Text.NoWrap }
+                                GoldPriceLabel { value: "شراء"; color: theme.priceBuy; font.pixelSize: theme.fontSection; wrapMode: Text.NoWrap }
                                 Item { Layout.fillWidth: true }
                                 GoldPriceInput {
                                     id: shopBuyField
                                     objectName: "shopBuyField"
-                                    Layout.preferredWidth: 118
-                                    Layout.preferredHeight: 28
+                                    Layout.preferredWidth: 140
+                                    Layout.preferredHeight: 38
                                     color: theme.priceBuy
                                     font.bold: true
-                                    font.pixelSize: theme.fontBodyStrong
+                                    font.pixelSize: theme.fontPageTitle
                                     onTextEdited: shopEntry.refreshDirty()
                                     onAccepted: shopEntry.save()
                                 }
@@ -2705,7 +2705,7 @@ ApplicationWindow {
                                 visible: shopEntry.priceMoved
                                 value: "السعر الحالي اتغيّر أثناء التعديل: شراء " + goldPriceVM.entryBuy + " • بيع " + goldPriceVM.entrySell
                                 color: theme.priceWarning
-                                font.pixelSize: theme.fontTableHeader
+                                font.pixelSize: theme.fontBody
                             }
                             GoldPriceLabel {
                                 objectName: "shopPriceDiff"
@@ -2713,7 +2713,7 @@ ApplicationWindow {
                                 visible: shopEntry.dirty && value.length > 0
                                 value: { var automatic = goldPriceVM.autoBuy21 + goldPriceVM.autoSell21; return goldPriceVM.shopPriceDifference(shopBuyField.text, shopSellField.text) }
                                 color: { var automatic = goldPriceVM.autoBuy21 + goldPriceVM.autoSell21; return goldPriceVM.shopPriceOutOfRange(shopBuyField.text, shopSellField.text) ? theme.priceWarning : theme.textMuted }
-                                font.pixelSize: theme.fontTableHeader
+                                font.pixelSize: theme.fontBody
                             }
                             GoldPriceButton {
                                 objectName: "shopPriceSave"
@@ -2731,7 +2731,7 @@ ApplicationWindow {
                                 visible: value.length > 0
                                 value: goldPriceVM.shopMessage
                                 color: goldPriceVM.shopMessageIsError ? theme.priceError : goldPriceVM.shopBusy ? theme.textSecondary : theme.statusSuccess
-                                font.pixelSize: theme.fontTableHeader
+                                font.pixelSize: theme.fontBody
                             }
                         }
                         GoldPriceLabel {
@@ -2750,7 +2750,7 @@ ApplicationWindow {
                             Layout.fillWidth: true
                             value: "التلقائي (للمعلومية)" + (goldPriceVM.autoAgeText !== "—" ? " • منذ " + goldPriceVM.autoAgeText : "") + "\nشراء " + goldPriceVM.autoBuy21 + " • بيع " + goldPriceVM.autoSell21
                             color: theme.textMuted
-                            font.pixelSize: theme.fontTableHeader
+                            font.pixelSize: theme.fontBody
                         }
                     }
                 }
