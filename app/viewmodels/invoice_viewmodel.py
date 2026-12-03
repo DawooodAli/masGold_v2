@@ -26,6 +26,8 @@ STATUS_TEXT = {"SETTLED": "مسددة", "PARTIAL": "مسددة جزئياً", "U
 # Salesman wording: what the customer must pay / receive and what stays on the account.
 DUE_TEXT = {"CUSTOMER_PAYS_SHOP": "المطلوب من العميل", "SHOP_PAYS_CUSTOMER": "المستحق للعميل",
             "SETTLED": "الفاتورة متعادلة"}
+# The green banner after saving: what was due, never «على العميل» (which reads as a debt on the account next to «مسددة بالكامل»).
+SAVED_DUE_TEXT = {"CUSTOMER_PAYS_SHOP": "المطلوب من العميل", "SHOP_PAYS_CUSTOMER": "المستحق للعميل"}
 REMAINING_TEXT = {"CUSTOMER_OWES_SHOP": "على حساب العميل (عليه)",
                   "SHOP_OWES_CUSTOMER": "لحساب العميل (له)", "NONE": "لا يوجد على الحساب"}
 WEIGHT_KARATS = ("18", "21", "22", "24")
@@ -1444,16 +1446,19 @@ class InvoiceViewModel(QObject):
             notes.append("قطعة يدوية تحتاج مراجعة المدير")
         if result.get("making_review_required"):
             notes.append("السعر يحتاج مراجعة")
+        methods = " + ".join(dict.fromkeys(PAYMENT_TEXT[leg["method"]] for leg in self._legs if leg["method"] in PAYMENT_TEXT and leg["amount"] and self._nonzero(leg["amount"])))
+        paid_with = f" ({methods})" if methods else ""          # how the money really came in / went out (InstaPay, cash ...)
         success = {
             "invoiceNumber": result["invoice_number"], "finalizedAt": result["finalized_at"],
             "saleTotal": money(result["sale_total"]), "oldGoldTotal": money(result["old_gold_total"]),
-            "netText": f"{NET_TEXT[result['net_direction']]} {money(result['net_amount'])}",
+            "netText": (f"{SAVED_DUE_TEXT[result['net_direction']]} {money(result['net_amount'])}" if result["net_direction"] in SAVED_DUE_TEXT
+                        else DUE_TEXT["SETTLED"]),
             "receivedText": money(result["money_received"]), "paidText": money(result["money_paid"]),
             "paymentText": PAYMENT_TEXT.get(payment_method, "") if (result["money_received"] != "0.00"
                                                                    or result["money_paid"] != "0.00") else "",
             "residualText": (f"{RESIDUAL_TEXT[result['account_residual_direction']]} "
                              f"{money(result['account_residual_amount'])}"
-                             if result.get("account_residual_direction", "NONE") != "NONE" else "مسددة بالكامل"),
+                             if result.get("account_residual_direction", "NONE") != "NONE" else f"مسددة بالكامل{paid_with}"),
             "statusText": STATUS_TEXT.get(result["settlement_status"], result["settlement_status"]),
             "notes": " • ".join(notes),
         }

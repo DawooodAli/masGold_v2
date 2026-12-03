@@ -69,6 +69,7 @@ def preview(**overrides):
 class Service:
     def __init__(self):
         self.calls, self.preview_result, self.finalize_error = [], preview(), None
+        self.finalize_extra = {}
 
     def price_board(self, *, _expected_actor=None):
         self.calls.append("price_board")
@@ -113,7 +114,7 @@ class Service:
                 "residual_amount": "7011.00", "residual_direction": "CUSTOMER_OWES_SHOP",
                 "account_residual_amount": "7011.00", "account_residual_direction": "CUSTOMER_OWES_SHOP",
                 "settlement_status": "PARTIAL", "customer_created": True, "unidentified_cases": 1,
-                "making_review_required": False}
+                "making_review_required": False, **self.finalize_extra}
 
 
 class Master:
@@ -275,6 +276,36 @@ class InvoiceViewModelTests(unittest.TestCase):
         self.assertEqual(numbers, ["26092501"])
         self.assertEqual(self.vm.success["notes"], "تم تسجيل العميل الجديد • قطعة يدوية تحتاج مراجعة المدير")
         self.assertEqual((self.vm.saleCount, self.vm.salespersonId, self.vm.paymentAmount), (0, "5", ""))
+
+    # ---- the green banner after saving: «على العميل» must never sit next to «مسددة بالكامل»
+    def test_a_fully_paid_sale_banner_says_what_was_due_and_how_it_was_paid(self):
+        """Owner 2026-12-03: an InstaPay invoice showed «على العميل 26,900 ج • مسددة بالكامل» although nothing stayed on the customer. The banner now says «المطلوب من العميل» and names the payment method."""
+        self.service.finalize_extra = {"net_amount": "26900.00", "sale_total": "26900.00", "money_received": "26900.00", "account_residual_amount": "0.00",
+                                       "account_residual_direction": "NONE", "settlement_status": "SETTLED"}
+        self.sale_ready()
+        self.vm.setPaymentMethod("INSTAPAY")
+        self.vm.setBankAccount("7")
+        self.preview_now()                               # a changed payment leg asks for a fresh preview
+        self.vm.finalizeInvoice(False, False, False)
+        success = self.vm.success
+        self.assertEqual(success["netText"], "المطلوب من العميل 26,900 ج")
+        self.assertEqual(success["residualText"], "مسددة بالكامل (InstaPay)")
+        self.assertNotIn("على العميل", success["netText"] + success["residualText"])
+
+    def test_a_balance_left_on_the_customer_is_still_said_plainly(self):
+        self.sale_ready()
+        self.vm.finalizeInvoice(False, False, False)
+        success = self.vm.success
+        self.assertEqual(success["netText"], "المطلوب من العميل 67,010 ج")
+        self.assertEqual(success["residualText"], "متبقي على العميل 7,010 ج")
+
+    def test_a_payout_invoice_banner_says_what_is_owed_to_the_customer(self):
+        self.service.finalize_extra = {"net_direction": "SHOP_PAYS_CUSTOMER", "net_amount": "11000.00", "money_received": "0.00", "money_paid": "11000.00",
+                                       "account_residual_amount": "0.00", "account_residual_direction": "NONE", "settlement_status": "SETTLED"}
+        self.sale_ready()
+        self.vm.finalizeInvoice(False, False, False)
+        self.assertEqual(self.vm.success["netText"], "المستحق للعميل 11,000 ج")
+        self.assertEqual(self.vm.success["residualText"], "مسددة بالكامل (نقدي)")
 
     # ---- Save Only vs Save + Print: printing is a separate step after finalize
     def test_save_only_finalizes_and_never_prints(self):
