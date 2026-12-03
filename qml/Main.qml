@@ -2673,6 +2673,7 @@ ApplicationWindow {
                                 GoldPriceInput {
                                     id: shopSellField
                                     objectName: "shopSellField"
+                                    horizontalAlignment: TextInput.AlignHCenter             // owner 2026-12-03: the price sits in the middle of its field
                                     Layout.preferredWidth: 140
                                     Layout.preferredHeight: 38
                                     color: theme.priceSell
@@ -2690,6 +2691,7 @@ ApplicationWindow {
                                 GoldPriceInput {
                                     id: shopBuyField
                                     objectName: "shopBuyField"
+                                    horizontalAlignment: TextInput.AlignHCenter             // owner 2026-12-03: the price sits in the middle of its field
                                     Layout.preferredWidth: 140
                                     Layout.preferredHeight: 38
                                     color: theme.priceBuy

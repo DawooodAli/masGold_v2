@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 from PySide6.QtCore import QCoreApplication, QEvent, QMetaObject, QObject, QPointF, Qt
 from PySide6.QtGui import QKeyEvent
+from PySide6.QtQml import QQmlExpression
 from PySide6.QtTest import QTest
 
 from main import ApplicationController, create_operational_viewmodels
@@ -127,6 +128,15 @@ class ShopPriceCardTests(QtPriceTestCase):
         self.assertIsNone(self.root.findChild(QObject, "goldTopMode_AUTO"))                      # the تلقائي / يدوي switch is gone
         self.assertIsNone(self.root.findChild(QObject, "goldTopMode_MANUAL"))
         self.assertEqual(self.warnings, [])
+
+    def test_the_typed_prices_are_centered_in_their_fields(self):
+        """Owner 2026-12-03: the price sits in the middle of its field."""
+        self.open_card()
+        engine = self.controller.operational_engine
+        for name in ("shopBuyField", "shopSellField"):
+            field = self.item(name)
+            centered = QQmlExpression(engine.contextForObject(field), field, "horizontalAlignment === TextInput.AlignHCenter")      # the enum has no Python converter: ask QML itself
+            self.assertTrue(centered.evaluate()[0], name)                                                                    # (value, isUndefined)
 
     def test_typing_two_prices_shows_the_live_difference_and_the_button_saves_them(self):
         self.open_card()
