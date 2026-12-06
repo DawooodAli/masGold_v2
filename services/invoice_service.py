@@ -54,6 +54,7 @@ from services.gold_price_service import GoldPriceService
 from services.old_gold_availability import held_grams, shortage_message
 from services import manual_price_rules, setting_rules
 from services.invoice_calculator import ZERO, InvoiceCalculationError, InvoiceCalculator as Calc
+from utils.search_normalization import normalize_search_text
 
 
 # Real money only. INSTAPAY / BANK_TRANSFER need a configured, active bank account.
@@ -1065,6 +1066,38 @@ class InvoiceService:
                  "mobile": r["mobile"], "place": r["place"], "balance": _money(r.get("balance")),
                  "dead_cash_warning": bool(r.get("has_active_dead_cash_warning")),
                  "warnings": warning_rules.labels(r.get("active_manual_flags"))} for r in rows]
+
+    PLACE_SUGGESTION_LIMIT = 8
+
+    def search_places(self, text, *, _expected_actor=None):
+        """The invoice header's «المنطقة» box: places already in the customer cards that contain the typed text (owner 2026-12-06).
+
+        Spellings that differ only by hamza / ta marbuta / ya / marks / spaces are one entry, shown with the most used spelling (ties: the
+        alphabetically first) and the total number of customers. Places that start with the text come first, then the bigger ones, then by name;
+        at most 8. Read only; authorized like `search_customers`."""
+        actor = self._require_create(_expected_actor)
+        wanted = normalize_search_text(text)
+        if not wanted:
+            return []
+
+        def read(connection):
+            self._authorization.require_any_permission_read(connection, actor, ("INVOICE_CREATE", "INVOICE_FINALIZE"))
+            return self._customers(connection).place_counts()
+        entries = {}
+        for row in self._read_only(read):
+            place = row["place"]
+            spelling = " ".join((place.decode("utf-8") if isinstance(place, (bytes, bytearray)) else str(place or "")).split())
+            key = normalize_search_text(spelling)
+            if spelling and wanted in key:
+                entries.setdefault(key, {}).setdefault(spelling, 0)
+                entries[key][spelling] += int(row["customers"])
+        found = []
+        for key, spellings in entries.items():
+            shown = min(spellings, key=lambda s: (-spellings[s], s))
+            starts = key.startswith(wanted) or (key.startswith("ال") and key[2:].startswith(wanted))      # the article «ال» does not count
+            found.append((not starts, -sum(spellings.values()), shown, sum(spellings.values())))
+        found.sort()
+        return [{"place": shown, "customers": total} for _, _, shown, total in found[:self.PLACE_SUGGESTION_LIMIT]]
 
     def preview(self, draft: InvoiceDraft, *, _expected_actor=None):
         """Read-only recalculation for the screen; nothing is written."""

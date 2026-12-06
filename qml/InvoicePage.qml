@@ -240,6 +240,17 @@ Item {
         // Typed details describe a new customer until an existing one is chosen.
         invoiceVM.setNewCustomer(customerName.text, customerMobile.text, customerPlace.text)
     }
+    function choosePlace(row) {
+        // A place picked from the list: the box holds exactly that spelling, the list closes and the cashier moves on to the barcode.
+        var rows = invoiceVM.placeSuggestions
+        if (row < 0 || row >= rows.length)
+            return
+        customerPlace.text = rows[row].place
+        invoicePage.typedCustomer()
+        placeSuggestionsPopup.close()
+        invoiceVM.searchPlaces("")
+        focusBarcode()
+    }
     function chooseSuggestion(row) {
         var rows = invoiceVM.customerSuggestions
         if (row < 0 || row >= rows.length)
@@ -587,8 +598,33 @@ Item {
                     objectName: "customerPlaceField"
                     Layout.preferredWidth: invoicePage.compact ? 84 : 100
                     placeholderText: text.length > 0 ? "" : "المنطقة"
-                    onTextEdited: invoicePage.typedCustomer()
-                    onAccepted: invoicePage.focusBarcode()
+                    onTextEdited: {
+                        invoicePage.typedCustomer()
+                        placeDebounce.restart()
+                    }
+                    Keys.onDownPressed: if (placeSuggestionsPopup.opened) placeSuggestionList.forceActiveFocus()
+                    Keys.onEscapePressed: function(event) {
+                        // The list does not own the keyboard, so Escape is handled here; with no list open Escape keeps its other meanings.
+                        event.accepted = placeSuggestionsPopup.opened
+                        placeSuggestionsPopup.close()
+                    }
+                    // Plain Enter keeps what was typed (a new village is allowed); only the list picks a suggestion.
+                    onAccepted: {
+                        placeSuggestionsPopup.close()
+                        invoicePage.focusBarcode()
+                    }
+                    onActiveFocusChanged: Qt.callLater(function() {
+                        if (!customerPlace.activeFocus && !placeSuggestionList.activeFocus)
+                            placeSuggestionsPopup.close()
+                    })
+                }
+                Timer {
+                    id: placeDebounce
+                    interval: 250
+                    onTriggered: {
+                        placeSuggestionsPopup.wanted = true
+                        invoiceVM.searchPlaces(customerPlace.text)
+                    }
                 }
                 Timer {
                     id: customerDebounce
@@ -2744,6 +2780,85 @@ Item {
                         font.family: "Cairo"
                         font.pixelSize: theme.fontCaption
                         horizontalAlignment: Text.AlignRight
+                    }
+                }
+            }
+        }
+    }
+
+    // ---------------------------------------------------- place suggestions (under the «المنطقة» box; owner 2026-12-06)
+    Popup {
+        id: placeSuggestionsPopup
+        objectName: "placeSuggestions"
+        // True from the moment the cashier types until the list is closed: a closed list (Escape, pick, leaving the box) never reopens by itself.
+        property bool wanted: false
+        function openBelow(field) {
+            var point = field.mapToItem(invoicePage, 0, field.height + 2)
+            x = Math.max(8, Math.min(point.x + field.width - width, invoicePage.width - width - 8))
+            y = point.y
+            if (invoiceVM.placeSuggestions.length > 0)
+                open()
+        }
+        width: 240
+        height: Math.min(placeSuggestionList.contentHeight + 12, 260)
+        padding: 6
+        focus: false
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
+        onOpenedChanged: if (!opened) wanted = false           // `opened` turns false when the closing starts; `closed` only after the exit animation
+        background: Rectangle { color: theme.bgSecondary; border.color: theme.goldDark; radius: 4 }
+        Connections {
+            target: invoiceVM
+            function onChanged() {
+                if (placeSuggestionsPopup.opened && invoiceVM.placeSuggestions.length === 0)
+                    placeSuggestionsPopup.close()
+                else if (!placeSuggestionsPopup.opened && placeSuggestionsPopup.wanted && customerPlace.activeFocus
+                         && customerPlace.text.length >= 2 && invoiceVM.placeSuggestions.length > 0)
+                    placeSuggestionsPopup.openBelow(customerPlace)
+            }
+        }
+        ListView {
+            id: placeSuggestionList
+            objectName: "placeSuggestionList"
+            anchors.fill: parent
+            clip: true
+            spacing: 2
+            model: invoiceVM.placeSuggestions
+            Keys.onReturnPressed: invoicePage.choosePlace(currentIndex)
+            Keys.onEnterPressed: invoicePage.choosePlace(currentIndex)
+            Keys.onEscapePressed: {
+                placeSuggestionsPopup.close()
+                customerPlace.forceActiveFocus()
+            }
+            delegate: Rectangle {
+                objectName: "placeSuggestion_" + index
+                width: placeSuggestionList.width
+                height: 32
+                radius: 3
+                color: placeSuggestionList.currentIndex === index && placeSuggestionList.activeFocus ? theme.panelHover : theme.bgTertiary
+                MouseArea { anchors.fill: parent; onClicked: invoicePage.choosePlace(index) }
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 8
+                    anchors.rightMargin: 8
+                    layoutDirection: Qt.RightToLeft
+                    spacing: 8
+                    Label {
+                        objectName: "placeSuggestionText_" + index
+                        Layout.fillWidth: true
+                        text: modelData.place
+                        elide: Text.ElideLeft
+                        horizontalAlignment: Text.AlignRight
+                        color: theme.textPrimary
+                        font.family: "Cairo"
+                        font.pixelSize: theme.fontBodyStrong
+                        font.bold: true
+                    }
+                    Label {
+                        objectName: "placeSuggestionCount_" + index
+                        text: modelData.countText
+                        color: theme.textMuted
+                        font.family: "Cairo"
+                        font.pixelSize: theme.fontCaption
                     }
                 }
             }

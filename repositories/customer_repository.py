@@ -96,6 +96,24 @@ class CustomerRepository(BaseRepository):
             query += " FOR UPDATE"
         return self._fetch_one(query, (customer_type_id,))
 
+    def place_counts(self) -> list[dict]:
+        """Every distinct place spelling in the customer cards with how many customers have it (the invoice header's «المنطقة» suggestions).
+
+        Active customers only; merged-out and LEGACY_PLACEHOLDER accounts and empty places never feed the list. The exact stored spelling is
+        kept (a binary collation groups exact spellings, and stays text, not bytes), because the service folds and merges the spellings itself."""
+        return self._fetch_all(
+            """
+            SELECT c.place COLLATE utf8mb4_bin AS place, COUNT(*) AS customers
+            FROM customers c
+            WHERE c.place IS NOT NULL AND TRIM(c.place) <> ''
+              AND c.is_active = 1
+              AND c.merged_into_customer_id IS NULL
+              AND c.record_origin <> 'LEGACY_PLACEHOLDER'
+            GROUP BY c.place COLLATE utf8mb4_bin
+            """,
+            (),
+        )
+
     def search_customers(
         self,
         search: str = "",

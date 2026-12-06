@@ -108,6 +108,16 @@ def account_text(value):
     return "الحساب مسدد"
 
 
+def customers_count_text(count):
+    """How many customers have a place, in shop words: عميل واحد / عميلان / ٣ عملاء … ١٠ عملاء / ١١ عميل (digits as the screen shows numbers)."""
+    count = int(count)
+    if count == 1:
+        return "عميل واحد"
+    if count == 2:
+        return "عميلان"
+    return f"{count:,} عملاء" if 3 <= count <= 10 else f"{count:,} عميل"
+
+
 def _weight(value):
     number = _decimal(value) if value not in (None, "") else None
     return "" if number is None else f"{number:.2f}"
@@ -216,7 +226,7 @@ class InvoiceViewModel(QObject):
             self._salespeople, self._board = [], {}
         self._salesperson_id, self._customer_id, self._customer = "", "", {}
         self._new_customer = {"name": "", "mobile": "", "place": ""}
-        self._customer_suggestions = []
+        self._customer_suggestions, self._place_suggestions = [], []
         self._sales, self._described, self._olds = [], [], []
         # Real money: payment legs in the invoice's one direction.
         self._legs = [{"method": "PHYSICAL_CASH", "account": "", "amount": ""}]
@@ -432,11 +442,33 @@ class InvoiceViewModel(QObject):
     def _on_customers(self, result, error, code, kind):
         self._customer_suggestions = [] if error else list(result or [])
 
+    # ---- the «المنطقة» box: places already in the customer cards (owner 2026-12-06)
+    @Slot(str)
+    def searchPlaces(self, text):
+        text = (text or "").strip()
+        if len(text) < 2:
+            self._drop_place_suggestions()
+            self.changed.emit()
+            return
+        service = self._service_instance()
+        self._start("places", lambda _expected_actor: service.search_places(text, _expected_actor=_expected_actor))
+
+    def _on_places(self, result, error, code, kind):
+        self._place_suggestions = [] if error else list(result or [])
+
+    def _drop_place_suggestions(self):
+        """Empty the list AND forget any lookup still running, so a late answer cannot reopen it after a pick."""
+        self._place_suggestions = []
+        self._request += 1
+        self._latest["places"] = self._request
+        self._busy_ops.discard("places")
+
     @Slot(str)
     def chooseCustomer(self, customer_id):
         chosen = next((c for c in self._customer_suggestions if c["customer_id"] == customer_id), None)
         if chosen is None:
             return
+        self._drop_place_suggestions()
         self._customer = dict(chosen)
         self._customer_suggestions = []
         self._new_customer = {"name": "", "mobile": "", "place": ""}
@@ -468,6 +500,7 @@ class InvoiceViewModel(QObject):
 
     @Slot()
     def clearCustomer(self):
+        self._drop_place_suggestions()
         self._customer, self._customer_suggestions = {}, []
         self._new_customer = {"name": "", "mobile": "", "place": ""}
         self._customer_id = "x"                       # force the change notification below
@@ -1556,7 +1589,7 @@ class InvoiceViewModel(QObject):
 
     @Property(bool, notify=changed)
     def busy(self):
-        return bool(self._busy_ops - {"customers", "facets", "reference", "print"})
+        return bool(self._busy_ops - {"customers", "places", "facets", "reference", "print"})
 
     @Property(bool, notify=changed)
     def finalizing(self):
@@ -1615,6 +1648,10 @@ class InvoiceViewModel(QObject):
                  "accountText": account_text(c.get("balance")), "deadCash": bool(c.get("dead_cash_warning")),
                  "warnings": list(c.get("warnings") or [])}
                 for c in self._customer_suggestions]
+
+    @Property("QVariantList", notify=changed)
+    def placeSuggestions(self):
+        return [{"place": p["place"], "countText": customers_count_text(p["customers"])} for p in self._place_suggestions]
 
     @Property("QVariantMap", notify=changed)
     def customerInfo(self):

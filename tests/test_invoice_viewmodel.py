@@ -94,6 +94,11 @@ class Service:
         return [{"customer_id": "12", "customer_code": "C000012", "name": "أحمد علي", "mobile": "0100",
                  "place": "طنطا", "balance": "3250.00", "dead_cash_warning": True}]
 
+    def search_places(self, text, *, _expected_actor=None):
+        self.calls.append(("places", text))
+        return [{"place": "اجهور", "customers": 1707}, {"place": "اجهور الكبري", "customers": 3},
+                {"place": "اجهورة", "customers": 2}, {"place": "اجهور الصغري", "customers": 1}]
+
     def verify_settlement_approver(self, username, password, *, _expected_actor=None):
         from services.invoice_service import _APPROVER_PROOF, SettlementApprover
         if password != "ok":
@@ -1012,6 +1017,29 @@ class InvoiceViewModelTests(unittest.TestCase):
         self.assertEqual((self.vm.customerId, info["state"], info["mobile"], info["place"], info["accountText"]),
                          ("12", "EXISTING", "0100", "طنطا", "عليه 3,250 ج"))
         self.assertIsNone(self.vm._draft().new_customer)
+
+    def test_place_suggestions_come_from_the_service_with_a_readable_count(self):
+        self.vm.searchPlaces("ا")                                          # too short: no query
+        self.assertEqual((self.vm.placeSuggestions, [c for c in self.service.calls if c[0] == "places"]), ([], []))
+        self.vm.searchPlaces("اجهور")
+        self.assertEqual([(p["place"], p["countText"]) for p in self.vm.placeSuggestions],
+                         [("اجهور", "1,707 عميل"), ("اجهور الكبري", "3 عملاء"), ("اجهورة", "عميلان"), ("اجهور الصغري", "عميل واحد")])
+        self.assertFalse(self.vm.busy)                                     # a suggestion lookup never disables the invoice
+        self.vm.searchPlaces(" ")
+        self.assertEqual(self.vm.placeSuggestions, [])
+
+    def test_choosing_or_clearing_the_customer_closes_the_place_suggestions(self):
+        self.vm.searchCustomers("0100")
+        self.vm.searchPlaces("اجهور")
+        self.vm.chooseCustomer("12")
+        self.assertEqual(self.vm.placeSuggestions, [])
+        self.vm.searchPlaces("اجهور")
+        self.vm.clearCustomer()
+        self.assertEqual(self.vm.placeSuggestions, [])
+
+    def test_a_typed_place_is_kept_exactly_for_a_new_customer(self):
+        self.vm.setNewCustomer("عميل جديد", "0111", "قرية جديدة")
+        self.assertEqual(self.vm._draft().new_customer.place, "قرية جديدة")
 
     def test_new_customer_is_only_typed_until_finalize(self):
         self.vm.setNewCustomer("عميل جديد", "0111", "بنها")

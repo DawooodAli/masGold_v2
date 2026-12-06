@@ -308,6 +308,62 @@ class NewCustomerTests(InvoiceServiceTestCase):
         self.assertEqual(self.service.search_customers(""), [])
 
 
+class PlaceSuggestionTests(InvoiceServiceTestCase):
+    """The invoice header's «المنطقة» box suggests the places already in the customer cards (owner 2026-12-06)."""
+
+    def customer(self, number, place, **extra):
+        self.store.customers[str(number)] = {"customer_id": str(number), "customer_code": f"C{number:06d}", "name": f"عميل {number}", "mobile": None,
+                                             "place": place, "is_active": 1, "record_origin": "NATIVE", "customer_type_name": None, **extra}
+
+    def places(self, text):
+        return [(r["place"], r["customers"]) for r in self.service.search_places(text)]
+
+    def test_spellings_of_one_place_are_one_entry_shown_as_the_most_used_one(self):
+        for number, place in enumerate(["اجهور"] * 3 + ["أجهور"] * 2 + ["اجهوره"], start=100):
+            self.customer(number, place)
+        self.assertEqual(self.places("اجهور"), [("اجهور", 5), ("اجهوره", 1)])      # 3 + 2 customers under both hamza spellings; the most used one is shown
+
+    def test_the_typed_hamza_or_ta_marbuta_still_finds_the_stored_place(self):
+        self.customer(100, "المنيرة")
+        self.assertEqual(self.places("منيره"), [("المنيرة", 1)])
+        self.assertEqual(self.places("أجهور"), [])
+        self.customer(101, "اجهور")
+        self.assertEqual(self.places("أجهور"), [("اجهور", 1)])
+
+    def test_places_that_start_with_the_text_come_first_then_the_bigger_ones(self):
+        for number, place in enumerate(["عرب الحارث"] * 4 + ["الحارث"] * 2 + ["حارث البلد"] * 1, start=100):
+            self.customer(number, place)
+        self.assertEqual(self.places("حارث"), [("الحارث", 2), ("حارث البلد", 1), ("عرب الحارث", 4)])       # the two that start with it (bigger first), then the one that only contains it
+
+    def test_the_article_ال_does_not_push_the_big_place_below_a_rare_spelling(self):
+        for number, place in enumerate(["القناطر"] * 3 + ["قناطر"] + ["شبين القناطر"] * 2, start=100):
+            self.customer(number, place)
+        self.assertEqual(self.places("قناطر"), [("القناطر", 3), ("قناطر", 1), ("شبين القناطر", 2)])      # starts with = after the article too; «شبين القناطر» only contains it
+
+    def test_at_most_eight_places(self):
+        for number in range(100, 112):
+            self.customer(number, f"بلد {chr(0x0627 + number - 100)}")
+        self.assertEqual(len(self.places("بلد")), 8)
+
+    def test_inactive_merged_placeholder_and_empty_places_never_suggest(self):
+        self.customer(100, "طنطا", is_active=0)
+        self.customer(101, "بنها", merged_into=12)
+        self.customer(102, "الزقازيق", record_origin="LEGACY_PLACEHOLDER")
+        self.customer(103, "   ")
+        self.assertEqual(self.places("ط"), [])
+        self.assertEqual([self.places(t) for t in ("بنها", "الزقازيق")], [[], []])
+
+    def test_blank_or_marks_only_text_suggests_nothing(self):
+        self.customer(100, "طنطا")
+        self.assertEqual([self.places(t) for t in ("", "   ", "ـ")], [[], [], []])
+
+    def test_it_needs_an_invoice_permission_and_a_current_session(self):
+        self.customer(100, "طنطا")
+        self.authorization.permissions = frozenset({"APP_LOGIN"})
+        with self.assertRaises(PermissionError):
+            self.service.search_places("طنطا")
+
+
 class MakingReviewTests(InvoiceServiceTestCase):
     def test_the_sale_range_no_longer_opens_a_review(self):
         # owner 2026-11-12: the sale-making range is gone; only the manager-approval limit and a sale below the gold value are judged

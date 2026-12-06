@@ -840,6 +840,76 @@ class InvoicePageTests(unittest.TestCase):
         self.wait_until(lambda: self.vm.customerId == "12")
 
 
+    # ------------------------------------------------------------ the «المنطقة» box suggests the places already in the customer cards (owner 2026-12-06)
+
+    def add_places(self):
+        for number, place in enumerate(["اجهور"] * 3 + ["أجهور"] + ["القناطر"] * 2 + ["قناطر"], start=30):
+            self.store.customers[str(number)] = {"customer_id": str(number), "customer_code": f"C{number:06d}", "name": f"عميل {number}", "mobile": None,
+                                                 "place": place, "is_active": 1, "record_origin": "NATIVE", "customer_type_name": None}
+
+    def type_place(self, text):
+        self.type_into("customerPlaceField", text)
+        self.wait_until(lambda: self.item("placeSuggestions").property("opened"), "the place list did not open")
+
+    def test_the_place_box_suggests_existing_places_and_a_click_picks_one(self):
+        self.add_places()
+        for width, height in SIZES:
+            self.root.setWidth(width)
+            self.root.setHeight(height)
+            QTest.qWait(150)
+            self.type_place("اجه")
+            first = self.item("placeSuggestionText_0")
+            self.assertEqual((first.property("text"), self.item("placeSuggestionCount_0").property("text")), ("اجهور", "4 عملاء"), f"{width}x{height}")
+            self.assert_inside_window(self.item("placeSuggestionList"))
+            self.snapshot(f"places-{width}x{height}")
+            self.click("placeSuggestion_0")
+            self.wait_until(lambda: not self.item("placeSuggestions").property("opened"), "the list stays open after a pick")
+            self.assertEqual(self.text("customerPlaceField"), "اجهور")
+            self.assertEqual(self.vm._new_customer["place"], "اجهور")
+            self.assertTrue(self.item("invoiceBarcodeField").property("activeFocus"), "focus does not move on to the barcode")
+            self.type_into("customerPlaceField", "")
+
+    def test_plain_enter_keeps_the_typed_place_so_a_new_village_can_be_entered(self):
+        self.add_places()
+        self.type_place("قنا")
+        QTest.keyClick(self.root, Qt.Key_Return)
+        self.wait_until(lambda: not self.item("placeSuggestions").property("opened"))
+        self.assertEqual((self.text("customerPlaceField"), self.vm._new_customer["place"]), ("قنا", "قنا"))
+        self.assertTrue(self.item("invoiceBarcodeField").property("activeFocus"))
+
+    def test_down_then_enter_picks_the_highlighted_place(self):
+        self.add_places()
+        self.type_place("قنا")
+        QTest.keyClick(self.root, Qt.Key_Down)
+        self.wait_until(lambda: self.item("placeSuggestionList").property("activeFocus"), "the list did not take the keyboard")
+        QTest.keyClick(self.root, Qt.Key_Return)
+        self.wait_until(lambda: self.text("customerPlaceField") == "القناطر", f"picked {self.text('customerPlaceField')!r}")
+        self.assertEqual(self.vm._new_customer["place"], "القناطر")
+
+    def test_a_place_nobody_has_opens_no_list_and_escape_closes_one(self):
+        self.add_places()
+        self.type_into("customerPlaceField", "قرية جديدة")
+        QTest.qWait(500)
+        self.assertFalse(self.item("placeSuggestions").property("opened"))
+        self.type_place("اج")
+        QTest.keyClick(self.root, Qt.Key_Escape)
+        self.wait_until(lambda: not self.item("placeSuggestions").property("opened"))
+        self.assertEqual(self.text("customerPlaceField"), "اج")
+        self.vm.changed.emit()                                              # any later screen update must not bring a dismissed list back
+        QTest.qWait(300)
+        self.assertFalse(self.item("placeSuggestions").property("opened"))
+
+    def test_choosing_an_existing_customer_still_fills_his_place_and_leaves_no_place_list(self):
+        self.add_places()
+        self.store.customers["12"].update(name="أحمد علي", mobile="01001234567", place="طنطا")
+        self.type_into("customerNameField", "احمد")
+        self.wait_until(lambda: self.item("customerSuggestions").property("opened"))
+        self.click("customerSuggestion_0")
+        self.wait_until(lambda: self.vm.customerId == "12")
+        self.assertEqual(self.text("customerPlaceField"), "طنطا")
+        QTest.qWait(400)
+        self.assertFalse(self.item("placeSuggestions").property("opened"))
+
     # ------------------------------------------------------------ 14: making review
 
     def test_the_old_sale_range_no_longer_flags_a_review(self):

@@ -366,6 +366,15 @@ class CustomerRepo:
                              "has_active_dead_cash_warning": int(c["customer_id"]) in self.store.warnings})
         return rows[:limit]
 
+    def place_counts(self):
+        """The real query's contract: exact spellings of the active, merged-out-free, non-placeholder customers' places, with how many customers have each."""
+        counts = {}
+        for c in self.store.customers.values():
+            place = (c.get("place") or "").strip()
+            if place and c["is_active"] and c["record_origin"] != "LEGACY_PLACEHOLDER" and not c.get("merged_into"):
+                counts[place] = counts.get(place, 0) + 1
+        return [{"place": place, "customers": n} for place, n in counts.items()]
+
 
 class DeadCashRepo:
     def __init__(self, connection):
