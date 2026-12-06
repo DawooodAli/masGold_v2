@@ -52,6 +52,7 @@ MODULES = (
     {"key": "calc", "group": "الذهب والمخزون", "title": "حاسبة الذهب", "subtitle": "وزن وعيار يطلع قيمة الشراء والبيع بالأسعار الحية", "icon": "🧮", "kind": "calc", "needs": ("APP_LOGIN",)},
     {"key": "reports", "group": "التحليل", "title": "التقارير", "subtitle": "الذهب والمخزون والنقدية والمبيعات", "icon": "📊", "rest": True},
     {"key": "kpi", "group": "التحليل", "title": "KPI", "subtitle": "هل أنا ماشي صح؟ البيع والمصنعية والكسر والربح والمصاريف والموظفين", "icon": "🎯", "reports": ("kpi",)},
+    {"key": "places", "group": "التحليل", "title": "مبيعات البلدان", "subtitle": "أي البلاد بتشتري: صافي المبيعات بالشهر وبالسنة برسم بياني", "icon": "🗺️", "reports": ("places",)},
     {"key": "goldprofit", "group": "التحليل", "title": "ربح الذهب", "subtitle": "هل الذهب في المحل زاد أم نقص (للمالك)", "icon": "📈", "reports": ("profit", "goldflow")},
     {"key": "staff", "group": "التحليل", "title": "الموظفون والمصنعية", "subtitle": "أداء الموظفين وربح المصنعية وتكلفة الكسر", "icon": "🧑‍💼", "reports": ("employees", "makingprofit", "scrapcost")},
     {"key": "verify", "group": "أدوات", "title": "تحقق من فاتورة", "subtitle": "رقم الفاتورة وكود التحقق المطبوع تحت الختم: أصلية أم لا", "icon": "🛡️", "kind": "verify", "needs": ("INVOICE_VIEW",)},

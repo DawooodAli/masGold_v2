@@ -41,6 +41,11 @@ Item {
     function karatColor(k) {
         return k === 18 ? theme.balanceKarat18 : k === 21 ? theme.balanceKarat21 : k === 22 ? theme.balanceKarat22 : k === 24 ? theme.balanceKarat24 : theme.gold
     }
+    // the colour of one line of a line chart: «total» is green, a «y0..yN» series (the places report; the iPad app maps the same keys) takes the chart palette by that number, every other series is gold
+    readonly property var linePalette: ["#DDB961", "#70B0F1", "#5EC3CE", "#A5B2C3", "#77C599", "#E7AA5B"]
+    function lineColor(tone, index) {
+        return /^y\d+$/.test(tone || "") ? linePalette[Number(tone.slice(1)) % linePalette.length] : tone === "total" ? "" + theme.priceBuy : "" + theme.gold
+    }
     // the tone of an owed-amount card: what WE owe (payable) and what THEY owe (receivable), the same account colors as the rest of the app
     function toneColor(t) {
         return t === "payable" ? theme.accountPayable : t === "receivable" ? theme.accountReceivable : t === "deadcash" ? theme.amber : ""
@@ -688,7 +693,7 @@ Item {
                     Layout.fillWidth: true
                     spacing: 4
                     Txt { Layout.fillWidth: true; text: lineGroup.modelData.title; color: theme.gold; font.bold: true; font.pixelSize: theme.fontSection }
-                    RowLayout {
+                    Flow {                                                                                          // wraps: a long place name never pushes the legend out of the card
                         Layout.fillWidth: true
                         layoutDirection: Qt.RightToLeft
                         spacing: 14
@@ -696,12 +701,13 @@ Item {
                             model: lineGroup.modelData.series
                             delegate: RowLayout {
                                 required property var modelData
+                                required property int index
                                 spacing: 5
-                                Rectangle { Layout.preferredWidth: 14; Layout.preferredHeight: 4; radius: 2; color: parent.modelData.tone === "total" ? theme.priceBuy : theme.gold }
+                                Rectangle { objectName: "reportLineSwatch_" + lineGroup.modelData.key + "_" + parent.index; Layout.preferredWidth: 14; Layout.preferredHeight: 4; radius: 2
+                                            color: page.lineColor(parent.modelData.tone, parent.index) }
                                 Txt { text: parent.modelData.name; color: theme.textSecondary }
                             }
                         }
-                        Item { Layout.fillWidth: true }
                     }
                     Item {
                         id: lineBox
@@ -727,7 +733,7 @@ Item {
                                 geo = f
                                 var surface = "" + theme.bgPrimary
                                 for (var si = 0; si < series.length; ++si) {
-                                    var color = series[si].tone === "total" ? "" + theme.priceBuy : "" + theme.gold
+                                    var color = page.lineColor(series[si].tone, si)
                                     if (si === 0) Chart.wash(ctx, f, series[si].values, color)
                                     Chart.line(ctx, f, series[si].values, color)
                                     Chart.endDot(ctx, f, series[si].values, color, surface)
@@ -736,7 +742,7 @@ Item {
                                     Chart.crosshair(ctx, f, hover, "" + theme.textMuted)
                                     for (var hi = 0; hi < series.length; ++hi) {
                                         var hv = series[hi].values[hover]
-                                        if (hv !== null && hv !== undefined) Chart.dot(ctx, f.x(hover), f.y(hv), series[hi].tone === "total" ? "" + theme.priceBuy : "" + theme.gold, surface)
+                                        if (hv !== null && hv !== undefined) Chart.dot(ctx, f.x(hover), f.y(hv), page.lineColor(series[hi].tone, hi), surface)
                                     }
                                 }
                             }
@@ -748,6 +754,7 @@ Item {
                             onExited: lineBox.hover = -1
                         }
                         ChartTip {
+                            objectName: "reportLineTip_" + lineGroup.modelData.key
                             shown: lineBox.hover >= 0 && (lineGroup.modelData.labels || []).length > lineBox.hover
                             anchorX: shown && lineCanvas.geo ? lineCanvas.geo.x(lineBox.hover) : 0
                             title: shown ? lineGroup.modelData.labels[lineBox.hover] : ""
@@ -756,7 +763,7 @@ Item {
                                 var out = [], series = lineGroup.modelData.series || []
                                 for (var i = 0; i < series.length; ++i) {
                                     var v = series[i].values[lineBox.hover]
-                                    if (v !== null && v !== undefined) out.push({ name: series[i].name, value: Chart.fmt(v, 3), color: series[i].tone === "total" ? "" + theme.priceBuy : "" + theme.gold })
+                                    if (v !== null && v !== undefined) out.push({ name: series[i].name, value: Chart.fmt(v, 3), color: page.lineColor(series[i].tone, i) })
                                 }
                                 return out
                             }

@@ -178,6 +178,9 @@ class FakeRepo:
     def factories(self):
         return [{"id": 2, "name": "مصنع الأمل"}, {"id": 1, "name": "مصنع النور"}]
 
+    def customer_places(self, ids):
+        return [{"id": i, "place": "اجهور"} for i in ids]
+
     # ---- sales
     def sales_invoices(self, start, end):
         def inv(i, kind, day, sell, buy, money_in, money_out, account, status="FINALIZED", reversal=None, customer="عميل أ"):
@@ -414,6 +417,12 @@ class SalesTests(Case):
             self.assertEqual(sum((r["value"] for r in bars[key]["rows"]), D("0")), expected)          # the same figures as the cards
         long = {b["key"]: b for b in self.service.run("sales", {"from": "2025-01-01", "to": "2026-10-31"})["bars"]}
         self.assertTrue(all(len(r["label"]) == 7 for r in long["sales_time"]["rows"]))                 # a long period is monthly
+
+    def test_sales_documents_carry_the_customer_id_as_a_string(self):
+        docs = self.service._sales_documents(FakeRepo(), datetime(2026, 10, 1), datetime(2026, 11, 1))
+        self.assertEqual({d["doc"] for d in docs}, {"INVOICE", "RETURN", "EXCHANGE"})
+        self.assertEqual({d["customer_id"] for d in docs}, {"1"})
+        self.assertEqual(sum(1 for d in docs if d["effective"]), 5)                                           # the same five effective documents the sales report counts
 
     def test_effective_reversed_and_voided_documents_are_separated(self):
         result = self.service.run("sales", {"from": "2026-10-01", "to": "2026-10-31"})
@@ -874,7 +883,7 @@ class SafetyTests(Case):
             service.run("sales", {})
 
     def test_available_reports_follow_the_rights(self):
-        self.assertEqual([r["key"] for r in self.service.available_reports()], ["sales", "stock", "alerts", "stockweights", "indicators", "gold", "employees", "makingprofit", "scrapcost", "demand", "customers", "deadcash", "suppliers", "treasury", "cashflow", "market", "kpi"])
+        self.assertEqual([r["key"] for r in self.service.available_reports()], ["sales", "stock", "alerts", "stockweights", "indicators", "gold", "employees", "makingprofit", "scrapcost", "demand", "customers", "deadcash", "suppliers", "treasury", "cashflow", "market", "kpi", "places"])
         self.session = session_for({"APP_LOGIN", "REPORTS_VIEW", "CUSTOMERS_VIEW"})
         limited = ReportService(self.session, repository=FakeRepo, authorization=FakeAuthorization(self.session))
         self.assertEqual([r["key"] for r in limited.available_reports()], ["indicators", "customers", "deadcash"])
@@ -2033,6 +2042,161 @@ class KpiCostPriorityTests(unittest.TestCase):
         from services import kpi_rules
         line = {"line_type": "SELL_INVENTORY", "making_total": D("320.00"), "weight_grams": D("1.000"), "piece_cost": D("300.00"), "category_cost": D("350.00")}
         self.assertEqual(kpi_rules.below_cost_counts([line]), (1, 1))                      # 320/g is under the NEW letter cost 350 although it covers the old stored 300
+
+
+def place_invoice(i, customer, month, day, sell, *, kind="SALE", buy="0", status="FINALIZED", reversal=None, origin="NATIVE"):
+    stamp = datetime(2026, month, day, 12)
+    return {"id": i, "number": f"INV{i:04d}", "status": status, "origin": origin, "doc_date": stamp, "customer_id": customer, "sell_total": None if sell is None else D(sell),
+            "buy_total": D(buy), "net_amount": D("0"), "net_direction": "CUSTOMER_PAYS_SHOP", "settlement_status": "SETTLED", "customer_name": "ع", "kind": kind, "money_in": D("0"),
+            "money_out": D("0"), "account_delta": D("0"), "reversal_id": reversal, "reversal_at": stamp if reversal else None, "payment_count": 1, "account_count": 1}
+
+
+def place_return(i, customer, month, day, amount):
+    stamp = datetime(2026, month, day, 12)
+    return {"id": i, "source_invoice_id": 1, "source_number": "INV0001", "doc_date": stamp, "customer_id": customer, "customer_name": "ع", "total_amount": D(amount), "gold_amount": D(amount),
+            "making_refund": D("0"), "money_paid": D("0"), "account_amount": D("0"), "reversal_id": None, "reversal_at": None}
+
+
+class PlaceRepo(FakeRepo):
+    invoices, returns, places = [], [], {}
+
+    def sales_invoices(self, start, end):
+        return [r for r in self.invoices if start <= r["doc_date"] < end]
+
+    def sales_returns(self, start, end):
+        return [r for r in self.returns if start <= r["doc_date"] < end]
+
+    def sales_exchanges(self, start, end):
+        return []
+
+    def customer_places(self, ids):
+        return [{"id": i, "place": self.places[i]} for i in ids if i in self.places]
+
+
+class PlacesTests(Case):
+    PERIOD = {"from": "2026-09-01", "to": "2026-11-30"}
+
+    def setUp(self):
+        super().setUp()
+        PlaceRepo.invoices, PlaceRepo.returns, PlaceRepo.places = [], [], {1: "اجهور ", 2: "أجهور", 3: "القناطر", 4: None, 5: "   "}
+        self.service = ReportService(self.session, transaction_factory=self.service._transaction, repository=PlaceRepo, authorization=self.authorization, today=lambda: TODAY)
+
+    def run_places(self, **filters):
+        return self.service.run("places", {**self.PERIOD, **filters})
+
+    def test_same_place_with_different_spelling_is_one_row_named_by_the_commonest_spelling(self):
+        PlaceRepo.invoices = [place_invoice(1, 1, 10, 2, "1000"), place_invoice(2, 2, 10, 3, "2000"), place_invoice(3, 2, 10, 4, "500")]
+        rows = self.rows(self.run_places(), "places")
+        self.assertEqual([(r["place"], r["net"], r["invoices"], r["buyers"]) for r in rows], [("أجهور", D("3500"), 3, 2)])
+
+    def test_no_place_no_customer_and_a_blank_place_go_to_unknown_and_sort_last(self):
+        PlaceRepo.invoices = [place_invoice(1, 3, 10, 2, "100"), place_invoice(2, 4, 10, 2, "200"), place_invoice(3, None, 10, 2, "300"), place_invoice(4, 5, 10, 2, "400")]
+        rows = self.rows(self.run_places(), "places")
+        self.assertEqual([(r["place"], r["net"]) for r in rows], [("القناطر", D("100")), ("غير محدد", D("900"))])
+
+    def test_net_is_sales_minus_returns_each_in_its_own_month(self):
+        PlaceRepo.invoices = [place_invoice(1, 3, 10, 2, "10000")]
+        PlaceRepo.returns = [place_return(1, 3, 11, 5, "2000")]
+        result = self.run_places()
+        row, timed = self.rows(result, "places")[0], self.rows(result, "places_time")[0]
+        self.assertEqual((timed["b_2026-10"], timed["b_2026-11"], row["sales"], row["returns"], row["net"]), (D("10000"), D("-2000"), D("10000"), D("2000"), D("8000")))
+
+    def test_reversed_and_voided_documents_and_old_gold_purchases_are_left_out(self):
+        PlaceRepo.invoices = [place_invoice(1, 3, 10, 2, "1000"), place_invoice(2, 3, 10, 3, "5000", reversal=7), place_invoice(3, 3, 10, 4, "7000", status="VOIDED"),
+                              place_invoice(4, 3, 10, 5, "0", kind="OLD_GOLD_PURCHASE", buy="3000"), place_invoice(5, 1, 10, 6, "0", kind="OLD_GOLD_PURCHASE", buy="900")]
+        result = self.run_places()
+        self.assertEqual([(r["place"], r["net"], r["invoices"]) for r in self.rows(result, "places")], [("القناطر", D("1000"), 1)])       # a place with only a purchase does not appear
+        self.assertEqual(self.totals(result)["صافي المبيعات"], D("1000"))
+
+    def test_an_unknown_legacy_amount_is_left_out_and_marks_the_total_partial(self):
+        PlaceRepo.invoices = [place_invoice(1, 3, 10, 2, "1000"), place_invoice(2, 3, 10, 3, None, origin="LEGACY")]
+        result = self.run_places()
+        total = next(t for t in result["totals"] if t["label"].startswith("صافي المبيعات"))
+        self.assertEqual((total["label"], total["value"]), ("صافي المبيعات — جزئي", D("1000")))
+        self.assertIn("1", total["note"])
+
+    def test_group_year_buckets_by_year_and_a_bad_group_is_refused(self):
+        PlaceRepo.invoices = [place_invoice(1, 3, 10, 2, "1000")]
+        result = self.run_places(group="year")
+        row, timed = self.rows(result, "places")[0], self.rows(result, "places_time")[0]
+        self.assertEqual((timed["b_2026"], row["net"]), (D("1000"), D("1000")))
+        self.assertEqual([c["key"] for c in next(t for t in result["tables"] if t["key"] == "places_time")["columns"]], ["place", "b_2026", "net"])
+        with self.assertRaises(ReportError) as raised:
+            self.run_places(group="week")
+        self.assertEqual(raised.exception.code, "FILTER_INVALID")
+
+    def test_places_needs_both_the_invoice_and_the_customer_rights(self):
+        for removed in ("INVOICE_VIEW", "CUSTOMERS_VIEW"):
+            session = session_for(ALL - {removed})
+            service = ReportService(session, transaction_factory=self.service._transaction, repository=PlaceRepo, authorization=FakeAuthorization(session), today=lambda: TODAY)
+            self.assertNotIn("places", [r["key"] for r in service.available_reports()], removed)
+            with self.assertRaises(PermissionError, msg=removed):
+                service.run("places", self.PERIOD)
+
+    def test_bars_rank_the_places_and_sum_the_rest_as_others(self):
+        PlaceRepo.places = {n: f"بلد {n:02d}" for n in range(1, 15)}
+        PlaceRepo.invoices = [place_invoice(n, n, 10, 2, str(n * 100)) for n in range(1, 15)]
+        bar = next(b for b in self.run_places()["bars"] if b["key"] == "places_rank")
+        self.assertEqual(len(bar["rows"]), 13)
+        self.assertEqual([r["label"] for r in bar["rows"][:2]], ["بلد 14", "بلد 13"])
+        self.assertEqual(bar["rows"][-1], {"label": "أخرى", "value": D("300")})                       # places 1 and 2: 100 + 200
+        self.assertEqual(bar["tone"], "receivable")
+
+    def test_a_period_of_more_than_36_months_must_be_grouped_by_year(self):
+        with self.assertRaises(ReportError) as raised:
+            self.service.run("places", {"from": "2022-01-01", "to": "2026-10-20"})
+        self.assertEqual(raised.exception.code, "PERIOD_TOO_LONG")
+        self.assertEqual(len(self.rows(self.service.run("places", {"from": "2022-01-01", "to": "2026-10-20", "group": "year"}), "places")), 0)
+
+    def test_lines_show_the_top_five_places_per_month_largest_first(self):
+        PlaceRepo.places = {n: f"بلد {n}" for n in range(1, 8)}
+        PlaceRepo.invoices = [place_invoice(n, n, 9 + n % 3, 2, str(n * 100)) for n in range(1, 8)]            # place n sells n * 100 in month 9 + n % 3 (9, 10 or 11)
+        group = self.run_places()["lines"][0]
+        self.assertEqual((group["key"], group["labels"]), ("places_time", ["2026-09", "2026-10", "2026-11"]))
+        self.assertEqual([s["name"] for s in group["series"]], ["بلد 7", "بلد 6", "بلد 5", "بلد 4", "بلد 3"])
+        self.assertEqual([s["tone"] for s in group["series"]], ["y0", "y1", "y2", "y3", "y4"])                    # the colour key the iPad app already maps (y0..yN); the desktop page uses the same
+        self.assertTrue(all(len(s["values"]) == 3 for s in group["series"]))
+        self.assertEqual(group["series"][0]["values"], [D("0"), D("700"), D("0")])                           # place 7 sells 700 in month 10 only: the other months are 0, not missing
+
+    def test_lines_are_empty_for_a_single_month_but_the_ranking_stays(self):
+        PlaceRepo.invoices = [place_invoice(1, 3, 10, 2, "1000")]
+        result = self.run_places(**{"from": "2026-10-01", "to": "2026-10-31"})
+        self.assertEqual(result["lines"], [])
+        self.assertEqual(len(result["bars"][0]["rows"]), 1)
+
+    def test_unknown_place_is_never_a_line(self):
+        PlaceRepo.invoices = [place_invoice(1, 4, 10, 2, "9000"), place_invoice(2, 3, 11, 2, "100")]
+        self.assertEqual([s["name"] for s in self.run_places()["lines"][0]["series"]], ["القناطر"])
+
+    def test_year_grouping_draws_one_point_per_year(self):
+        PlaceRepo.invoices = [place_invoice(1, 3, 10, 2, "1000")]
+        PlaceRepo.invoices.append({**place_invoice(2, 3, 10, 2, "400"), "doc_date": datetime(2025, 10, 2, 12)})
+        group = self.service.run("places", {"from": "2025-01-01", "to": "2026-10-20", "group": "year"})["lines"][0]
+        self.assertEqual((group["labels"], group["series"][0]["values"]), (["2025", "2026"], [D("400"), D("1000")]))
+
+    def test_the_share_is_rounded_half_up_and_is_a_dash_when_the_net_is_not_positive(self):
+        PlaceRepo.invoices = [place_invoice(1, 1, 10, 2, "1"), place_invoice(2, 3, 10, 2, "15")]
+        self.assertEqual([r["share"] for r in self.rows(self.run_places(), "places")], ["93.8%", "6.3%"])            # 15 / 16 = 93.75 and 1 / 16 = 6.25 round up
+        PlaceRepo.invoices = [place_invoice(1, 1, 10, 2, "100")]
+        PlaceRepo.returns = [place_return(1, 1, 10, 5, "300")]
+        self.assertEqual([r["share"] for r in self.rows(self.run_places(), "places")], ["—"])                          # a negative net has no meaningful share
+
+    def test_a_place_with_a_negative_net_is_not_a_bar(self):
+        PlaceRepo.invoices = [place_invoice(1, 3, 10, 2, "1000")]
+        PlaceRepo.returns = [place_return(1, 1, 10, 5, "500")]                                                      # a return from a sale of an earlier period: place 1 nets -500
+        bar = self.run_places()["bars"][0]
+        self.assertEqual(bar["rows"], [{"label": "القناطر", "value": D("1000")}])
+        self.assertEqual([r["net"] for r in self.rows(self.run_places(), "places")], [D("1000"), D("-500")])        # the table still shows it
+
+    def test_a_year_period_is_capped_too(self):
+        with self.assertRaises(ReportError) as raised:
+            self.service.run("places", {"from": "1900-01-01", "to": "2026-10-20", "group": "year"})
+        self.assertEqual(raised.exception.code, "PERIOD_TOO_LONG")
+
+    def test_an_empty_period_is_an_empty_report_not_an_error(self):
+        result = self.run_places()
+        self.assertEqual((self.rows(result, "places"), result["bars"], result["lines"]), ([], [], []))
+        self.assertEqual(self.totals(result)["صافي المبيعات"], D("0"))
 
 
 if __name__ == "__main__":

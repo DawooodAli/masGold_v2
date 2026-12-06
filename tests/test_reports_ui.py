@@ -95,7 +95,7 @@ class ReportsPageTests(harness.InvoicePageTests):
         self.click("reportsBack")
         self.wait_until(lambda: self.root.property("currentPage") == 10, "back to the manager reviews")
         vm = self.open_reports()
-        self.assertEqual([r["key"] for r in vm.reports], ["sales", "stock", "alerts", "stockweights", "indicators", "gold", "employees", "makingprofit", "scrapcost", "demand", "customers", "deadcash", "suppliers", "treasury", "cashflow", "market", "kpi"])
+        self.assertEqual([r["key"] for r in vm.reports], ["sales", "stock", "alerts", "stockweights", "indicators", "gold", "employees", "makingprofit", "scrapcost", "demand", "customers", "deadcash", "suppliers", "treasury", "cashflow", "market", "kpi", "places"])
         self.assertEqual(self.warnings, [])
 
     def test_the_report_buttons_are_grouped_into_gold_cash_and_general_rows(self):
@@ -402,14 +402,90 @@ class ReportsPageTests(harness.InvoicePageTests):
             for key in [r["key"] for r in vm.reports]:
                 vm.select(key)
                 self.wait_until(lambda key=key: not vm.busy and vm.result.get("report") == key, f"{key} loaded")
-                self.assertEqual((vm.filters["from"], vm.filters["to"]), ("2026-10-14", "2026-10-20") if key in ("scrapcost", "kpi") else ("2026-10-01", "2026-10-20"), key)         # month start .. today; the scrap cost report and the KPI: the last 7 days
+                self.assertEqual((vm.filters["from"], vm.filters["to"]), ("2026-10-14", "2026-10-20") if key in ("scrapcost", "kpi") else ("2026-01-01", "2026-10-20") if key == "places" else ("2026-10-01", "2026-10-20"), key)         # month start .. today; the scrap cost report and the KPI: the last 7 days
             module._today = lambda: date(2026, 11, 3)
             for key in [r["key"] for r in vm.reports]:
                 vm.select(key)
                 self.wait_until(lambda key=key: not vm.busy and vm.result.get("report") == key, f"{key} reloaded")
-                self.assertEqual((vm.filters["from"], vm.filters["to"]), ("2026-10-28", "2026-11-03") if key in ("scrapcost", "kpi") else ("2026-11-01", "2026-11-03"), key)         # and it follows the calendar on each of them
+                self.assertEqual((vm.filters["from"], vm.filters["to"]), ("2026-10-28", "2026-11-03") if key in ("scrapcost", "kpi") else ("2026-01-01", "2026-11-03") if key == "places" else ("2026-11-01", "2026-11-03"), key)         # and it follows the calendar on each of them
         finally:
             module._today = real
+
+    def test_the_places_report_groups_by_month_or_year_and_ignores_an_unknown_filter(self):
+        vm = self.open_reports()
+        self.wait_report(vm)
+        vm.select("places")
+        self.wait_until(lambda: not vm.busy and vm.result.get("report") == "places", "places loaded")
+        self.assertEqual(vm.filters["group"], "month")                                                # monthly by default, the whole year so far
+        vm.setFilter("group", "year")
+        vm.setFilter("bogus", "x")
+        self.assertEqual(vm.filters["group"], "year")
+        self.assertNotIn("bogus", vm.filters)
+        vm.run(1)
+        self.wait_until(lambda: not vm.busy and vm.result.get("report") == "places", "places reloaded")
+        self.assertEqual(vm.errorMessage, "")
+
+    def places_service(self):
+        from tests.test_report_service import PlaceRepo, place_invoice
+        PlaceRepo.places = {1: "اجهور", 2: "القناطر", 3: "طهطا"}
+        PlaceRepo.invoices = [place_invoice(1, 1, 8, 2, "1250000"), place_invoice(2, 2, 9, 2, "820000"), place_invoice(3, 3, 10, 2, "415000"), place_invoice(4, 1, 10, 3, "230000")]
+        PlaceRepo.returns = []
+        session = self.controller.session
+
+        @contextmanager
+        def snapshot():
+            yield object()
+        return ReportService(session, transaction_factory=snapshot, repository=PlaceRepo, authorization=FakeAuthorization(session), today=lambda: TODAY)
+
+    def open_places(self):
+        vm = self.open_reports()
+        self.wait_report(vm)
+        vm._service = self.places_service()
+        vm.select("places")
+        self.wait_until(lambda: not vm.busy and vm.result.get("report") == "places" and bool(vm.result.get("tables")), "places loaded")
+        return vm
+
+    def test_the_places_report_draws_a_ranking_and_a_multicolour_line_chart_at_every_size(self):
+        vm = self.open_places()
+        self.assertEqual([s["name"] for s in vm.result["lines"][0]["series"]], ["اجهور", "القناطر", "طهطا"])
+        for width, height in harness.SIZES:
+            with self.subTest(size=(width, height)):
+                self.root.setWidth(width)
+                self.root.setHeight(height)
+                QTest.qWait(250)
+                for name in ("reportFilter_group", "reportBars_places_rank", "reportLineCanvas_places_time"):
+                    self.assert_inside_window(self.item(name))
+                self.shot(f"places-{width}x{height}")
+                scroller = self.item("reportsScroller")
+                scroller.setProperty("contentY", max(0, scroller.property("contentHeight") - scroller.property("height")))              # the foot of the page: the per-month table
+                QTest.qWait(300)
+                self.shot(f"places-foot-{width}x{height}")
+        colours = {self.item(f"reportLineSwatch_places_time_{i}").property("color").name() for i in range(3)}
+        self.assertEqual(len(colours), 3)                                                              # three places, three different colours (not gold / green only)
+        self.assertEqual(self.warnings, [])
+
+    def test_hovering_the_places_line_chart_shows_every_place_of_that_month(self):
+        vm = self.open_places()
+        canvas = self.item("reportLineCanvas_places_time")
+        self.assert_inside_window(canvas)
+        QTest.qWait(500)                                                                                     # the scroll that brought the chart into view settles
+        centre = canvas.mapToScene(QPointF(canvas.width() / 2, canvas.height() / 2)).toPoint()
+        QTest.mouseMove(self.root, centre)
+        QTest.mouseMove(self.root, centre + QPoint(1, 0))
+        QTest.qWait(150)
+        tip = self.item("reportLineTip_places_time")
+        self.wait_until(lambda: bool(tip.property("visible")), "tooltip shown")
+        self.assertEqual(len(tip.property("rows").toVariant() if hasattr(tip.property("rows"), "toVariant") else tip.property("rows")), 3)
+
+    def test_one_month_has_the_ranking_and_the_table_but_no_line_chart(self):
+        vm = self.open_places()
+        vm.setFilter("from", "2026-10-01")
+        vm.setFilter("to", "2026-10-31")
+        vm.run(1)
+        self.wait_until(lambda: not vm.busy and not vm.result.get("lines"), "single month loaded")
+        QTest.qWait(150)
+        self.assertIsNone(self.root.findChild(QObject, "reportLines_places_time"))
+        self.assertIsNotNone(self.item("reportBars_places_rank"))
 
     def test_the_period_fields_exist_only_on_the_reports_that_use_a_period(self):
         vm = self.open_reports()

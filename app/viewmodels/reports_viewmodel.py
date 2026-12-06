@@ -49,6 +49,7 @@ FILTER_SPECS = {
     "cashflow": [],
     "profit": [],
     "goldflow": [],
+    "places": [{"key": "group", "label": "التجميع", "options": [("month", "شهري"), ("year", "سنوي")]}],
 }
 KIND_FORMAT = {"money": lambda v: money(v, signed=v < 0), "rate": lambda v: rate(v, signed=v < 0), "grams": lambda v: grams(v, signed=v < 0), "eq21": lambda v: grams(v, signed=v < 0)}
 
@@ -76,13 +77,16 @@ def month_period(today):
     return today.replace(day=1).isoformat(), today.isoformat()
 
 
+YEAR_REPORTS = {"places"}                                                     # owner 2026-12-06: the places report defaults to the whole current year so far (1 January up to today)
 WEEK_REPORTS = {"scrapcost", "kpi"}                                           # owner request 2026-10-31 (KPI: 2026-11-13): these reports default to the last 7 days
 
 
 def default_period(report, today):
-    """The automatic period of a report: the current month so far, or (WEEK_REPORTS) the last 7 days ending today."""
+    """The automatic period of a report: the current month so far, or (WEEK_REPORTS) the last 7 days ending today, or (YEAR_REPORTS) 1 January up to today."""
     if report in WEEK_REPORTS:
         return (today - timedelta(days=6)).isoformat(), today.isoformat()
+    if report in YEAR_REPORTS:
+        return today.replace(month=1, day=1).isoformat(), today.isoformat()
     return month_period(today)
 
 

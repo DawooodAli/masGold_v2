@@ -41,8 +41,8 @@ BASE_PERMISSION = "REPORTS_VIEW"
 REPORT_PERMISSIONS = {"sales": ("INVOICE_VIEW",), "stock": ("INVENTORY_VIEW",), "alerts": ("INVENTORY_VIEW",), "stockweights": ("INVENTORY_VIEW",), "indicators": (), "gold": (), "employees": ("INVOICE_VIEW",), "makingprofit": ("INVOICE_VIEW", "INVENTORY_VIEW"), "scrapcost": ("INVOICE_VIEW",), "demand": ("INVOICE_VIEW",), "customers": ("CUSTOMERS_VIEW",), "deadcash": ("CUSTOMERS_VIEW",),
                       "suppliers": ("SUPPLIER_VIEW",), "treasury": (), "cashflow": (), "market": ("MARKET_TRIP_MANAGE",),
                       "profit": ("MANAGEMENT_REVIEW", "MARKET_TRIP_MANAGE", "INTERMEDIARY_HOLDING_VIEW"),
-                      "goldflow": ("MANAGEMENT_REVIEW", "MARKET_TRIP_MANAGE", "INTERMEDIARY_HOLDING_VIEW"), "kpi": ("INVOICE_VIEW",)}                      # treasury: CASH_VIEW and / or BANK_VIEW per section
-REPORT_TITLES = {"sales": "المبيعات والمرتجعات", "stock": "المخزون المتاح", "alerts": "تنبيهات المخزون", "stockweights": "جرد الأوزان والمقاسات", "indicators": "مؤشرات الذهب", "gold": "حركة الأصناف", "employees": "أداء الموظفين", "makingprofit": "ربح المصنعية", "scrapcost": "تكلفة الكسر", "demand": "الموسمية والطلب", "customers": "العملاء", "deadcash": "الديون المعدومة (Dead Cash)", "suppliers": "الموردون", "treasury": "الخزنة والبنوك", "cashflow": "المصروفات والإيرادات", "market": "عهدة السوق والخسائر", "profit": "ربح الذهب (مكافئ 21)", "goldflow": "الذهب في المحل", "kpi": "KPI"}
+                      "goldflow": ("MANAGEMENT_REVIEW", "MARKET_TRIP_MANAGE", "INTERMEDIARY_HOLDING_VIEW"), "kpi": ("INVOICE_VIEW",), "places": ("INVOICE_VIEW", "CUSTOMERS_VIEW")}                      # treasury: CASH_VIEW and / or BANK_VIEW per section
+REPORT_TITLES = {"sales": "المبيعات والمرتجعات", "stock": "المخزون المتاح", "alerts": "تنبيهات المخزون", "stockweights": "جرد الأوزان والمقاسات", "indicators": "مؤشرات الذهب", "gold": "حركة الأصناف", "employees": "أداء الموظفين", "makingprofit": "ربح المصنعية", "scrapcost": "تكلفة الكسر", "demand": "الموسمية والطلب", "customers": "العملاء", "deadcash": "الديون المعدومة (Dead Cash)", "suppliers": "الموردون", "treasury": "الخزنة والبنوك", "cashflow": "المصروفات والإيرادات", "market": "عهدة السوق والخسائر", "profit": "ربح الذهب (مكافئ 21)", "goldflow": "الذهب في المحل", "kpi": "KPI", "places": "مبيعات البلدان"}
 KIND_TEXT = {"SALE": "بيع", "MIXED": "بيع مع شراء كسر", "OLD_GOLD_PURCHASE": "شراء كسر", "RETURN": "مرتجع", "EXCHANGE": "استبدال"}
 STATUS_TEXT = {"IN_STOCK": "متاح", "SOLD": "مباع", "SCRAPPED": "كسر", "REMOVED": "مُخرج", "RETURNED_PENDING": "مرتجع بانتظار الفحص", "CONVERTED_TO_OLD_GOLD": "حُوّل إلى كسر"}
 CLASS_TEXT = {"NEW_STOCK": "جديد", "OLD_STOCK": "قديم"}
@@ -141,6 +141,10 @@ def _matches(folded, raw, *values):
     return any(folded in normalize_search_text(str(v or "")) or raw in str(v or "") for v in values)
 
 
+def _id_text(value):
+    return None if value is None else str(value)
+
+
 def _dateish(value):
     if isinstance(value, datetime):
         return value
@@ -170,6 +174,28 @@ def top_rows(pairs, limit=10):
         if value:
             totals[label] = totals.get(label, 0) + value
     return [{"label": k, "value": v} for k, v in sorted(totals.items(), key=lambda kv: (-abs(kv[1]), kv[0])) if v][:limit]
+
+
+UNKNOWN_PLACE = "غير محدد"
+PLACE_RANK_LIMIT = 12                       # bars: the largest places by net sales, the rest summed as «أخرى»
+PLACE_LINE_LIMIT = 5                        # lines: the largest places over time
+PLACE_MAX_BUCKETS = 36                      # a period of more months than this must be grouped by year (the table has one column per bucket)
+
+
+def place_key(text):
+    """The grouping key of a customer's place: Arabic search folding (hamza / ta marbuta / ya forms, marks) and collapsed whitespace. Empty = no place."""
+    from utils.search_normalization import normalize_search_text
+    return normalize_search_text(text)
+
+
+def place_buckets(group, start, end):
+    """The labels of every month (YYYY-MM) or year (YYYY) from `start` up to the day before `end`, oldest first."""
+    labels, last = [], (end - timedelta(days=1)).date()
+    year, month = start.year, start.month
+    while (year, month) <= (last.year, last.month):
+        labels.append(f"{year:04d}-{month:02d}" if group == "month" else f"{year:04d}")
+        year, month = (year + 1, 1) if group == "year" or month == 12 else (year, month + 1)
+    return labels
 
 
 def col(key, title, kind="text"):
@@ -708,12 +734,9 @@ class ReportService:
         return {"meaning": meaning, "tables": tables, "totals": totals, "bars": [b for b in bars if b["rows"]]}
 
     # ------------------------------------------------------------------ 1. sales and returns
-    def _sales(self, repo, gate, filters, start, end):
-        kind_filter = str(filters.get("kind") or "ALL")
-        state_filter = str(filters.get("state") or "ALL")
-        if kind_filter not in ("ALL", "SALE", "MIXED", "OLD_GOLD_PURCHASE", "RETURN", "EXCHANGE") or state_filter not in ("ALL", "EFFECTIVE", "REVERSED", "VOIDED"):
-            raise ReportError("FILTER_INVALID", "فلتر غير صحيح.")
-        raw, folded = _text_filter(filters)
+    def _sales_documents(self, repo, start, end):
+        """Every invoice, return and exchange of the period as one list of documents (flags `reversed` / `effective` set; each carries its `customer_id` as a string or None). The sales report
+        and the places report both read their documents from here, so their figures cannot drift apart."""
         docs = []
         changes = invoice_amount_rules.read(repo)[0]                # owner 2026-11-12: an invoice counts at the amount of its LATEST settlement correction
         for r in repo.sales_invoices(start, end):
@@ -723,7 +746,7 @@ class ReportService:
             buy = None if r["buy_total"] is None else _dec(r["buy_total"])
             payments = int(r.get("payment_count") or 0)
             ledger = int(r.get("account_count") or 0)
-            docs.append({"doc": "INVOICE", "kind": kind, "id": str(r["id"]), "number": r["number"], "date": _dateish(r["doc_date"]), "customer": r["customer_name"] or "", "legacy": legacy,
+            docs.append({"doc": "INVOICE", "kind": kind, "id": str(r["id"]), "customer_id": _id_text(r["customer_id"]), "number": r["number"], "date": _dateish(r["doc_date"]), "customer": r["customer_name"] or "", "legacy": legacy,
                          # NULL stays NULL. For a LEGACY invoice the kind is only INFERRED from its saved lines (no purchase line => «SALE»), and a missing historical line proves
                          # nothing: both stored amounts are taken as stored (NULL = unknown, a stored 0 = proven zero), whatever the inferred kind. For a NATIVE invoice the
                          # kind is authoritative: the side that does not belong to it is a proven zero.
@@ -744,18 +767,27 @@ class ReportService:
                     d["out"] -= change["money"]
                 d["account"] += change["account"]
         for r in repo.sales_returns(start, end):
-            docs.append({"doc": "RETURN", "kind": "RETURN", "id": str(r["id"]), "number": return_code(r["id"]), "date": _dateish(r["doc_date"]), "customer": r["customer_name"] or "", "legacy": False,
+            docs.append({"doc": "RETURN", "kind": "RETURN", "id": str(r["id"]), "customer_id": _id_text(r["customer_id"]), "number": return_code(r["id"]), "date": _dateish(r["doc_date"]), "customer": r["customer_name"] or "", "legacy": False,
                          "sales": ZERO2, "oldgold": ZERO2, "returns": _dec(r["total_amount"]), "exchange": ZERO2, "in": ZERO2, "out": _dec(r["money_paid"]),
                          "account": -_dec(r["account_amount"]), "voided": False, "reversal_id": r["reversal_id"], "reversal_at": r["reversal_at"],
                          "source": {"type": "INVOICE", "id": str(r["source_invoice_id"])}, "source_number": r["source_number"]})
         for r in repo.sales_exchanges(start, end):
-            docs.append({"doc": "EXCHANGE", "kind": "EXCHANGE", "id": str(r["id"]), "number": exchange_code(r["id"]), "date": _dateish(r["doc_date"]), "customer": r["customer_name"] or "", "legacy": False,
+            docs.append({"doc": "EXCHANGE", "kind": "EXCHANGE", "id": str(r["id"]), "customer_id": _id_text(r["customer_id"]), "number": exchange_code(r["id"]), "date": _dateish(r["doc_date"]), "customer": r["customer_name"] or "", "legacy": False,
                          "sales": ZERO2, "oldgold": ZERO2, "returns": ZERO2, "exchange": _dec(r["signed_amount"]), "in": _dec(r["money_received"]), "out": _dec(r["money_paid"]),
                          "account": _dec(r["account_signed"]), "voided": False, "reversal_id": r["reversal_id"], "reversal_at": r["reversal_at"],
                          "source": {"type": "INVOICE", "id": str(r["source_invoice_id"])}, "source_number": r["source_number"]})
         for d in docs:
             d["reversed"] = d["reversal_id"] is not None
             d["effective"] = not d["reversed"] and not d["voided"]
+        return docs
+
+    def _sales(self, repo, gate, filters, start, end):
+        kind_filter = str(filters.get("kind") or "ALL")
+        state_filter = str(filters.get("state") or "ALL")
+        if kind_filter not in ("ALL", "SALE", "MIXED", "OLD_GOLD_PURCHASE", "RETURN", "EXCHANGE") or state_filter not in ("ALL", "EFFECTIVE", "REVERSED", "VOIDED"):
+            raise ReportError("FILTER_INVALID", "فلتر غير صحيح.")
+        raw, folded = _text_filter(filters)
+        docs = self._sales_documents(repo, start, end)
         kept = [d for d in docs if (kind_filter in ("ALL", d["kind"])) and _matches(folded, raw, d["number"], d["customer"], d.get("source_number"))
                 and (state_filter == "ALL" or (state_filter == "EFFECTIVE" and d["effective"]) or (state_filter == "REVERSED" and d["reversed"])
                      or (state_filter == "VOIDED" and d["voided"] and not d["reversed"]))]
@@ -827,6 +859,82 @@ class ReportService:
                                       {"label": "المرتجع", "value": returns_total}) if r["value"]]}]
         return {"meaning": meaning, "tables": [table("documents", "المستندات", cols, rows, paged=True)], "totals": totals,
                 "bars": [b for b in time_bars if b["rows"]] + (bars if bars[0]["rows"] else [])}
+
+    # ------------------------------------------------------------------ places (owner 2026-12-06): net sales per customer town, by month or by year
+    def _places(self, repo, gate, filters, start, end):
+        """Net sales (sale value minus return value, each on its own date) per customer `place` (المكان). The documents are the sales report's own (`_sales_documents`): effective only, an invoice at
+        its latest settlement-corrected amount; old-gold purchases and exchanges are not sales; an unknown legacy amount is left out and counted, never zero. A customer with no place and an
+        invoice with no customer are «غير محدد»."""
+        group = str(filters.get("group") or "month")
+        if group not in ("month", "year"):
+            raise ReportError("FILTER_INVALID", "تجميع غير صحيح.")
+        buckets = place_buckets(group, start, end)
+        if len(buckets) > PLACE_MAX_BUCKETS:
+            raise ReportError("PERIOD_TOO_LONG", "الفترة أطول من 36 شهرًا: اختر التجميع السنوي أو فترة أقصر." if group == "month" else "الفترة أطول من 36 سنة: اختر فترة أقصر.")
+        label_format = "%Y-%m" if group == "month" else "%Y"
+        contributions, unknown_amounts = [], 0
+        for d in self._sales_documents(repo, start, end):
+            if not d["effective"]:
+                continue
+            if d["doc"] == "INVOICE" and d["kind"] in ("SALE", "MIXED"):
+                if d["sales"] is None:
+                    unknown_amounts += 1
+                else:
+                    contributions.append((d, d["sales"], ZERO2, True))
+            elif d["doc"] == "RETURN":
+                contributions.append((d, ZERO2, d["returns"], False))
+        ids = {int(d["customer_id"]) for d, _, _, _ in contributions if d["customer_id"]}
+        raw_place = {str(r["id"]): r["place"] for r in repo.customer_places(ids)} if ids else {}
+        places = {}
+        for d, sold, back, is_sale in contributions:
+            shown = " ".join(str(raw_place.get(d["customer_id"]) or "").split())
+            row = places.setdefault(place_key(shown), {"spellings": {}, "sales": ZERO2, "returns": ZERO2, "invoices": 0, "buyers": set(), "buckets": {}})
+            if shown:
+                row["spellings"][shown] = row["spellings"].get(shown, 0) + 1
+            row["sales"] += sold
+            row["returns"] += back
+            label = _dateish(d["date"]).strftime(label_format)
+            row["buckets"][label] = row["buckets"].get(label, ZERO2) + sold - back
+            if is_sale:
+                row["invoices"] += 1
+                if d["customer_id"]:
+                    row["buyers"].add(d["customer_id"])
+        for row in places.values():
+            row["net"] = row["sales"] - row["returns"]
+        ranked = sorted(((k, r) for k, r in places.items() if k), key=lambda kr: (-kr[1]["net"], kr[0]))
+        name_of = {k: max(r["spellings"].items(), key=lambda kv: (kv[1], kv[0]))[0] for k, r in ranked}
+        order = ranked + ([("", places[""])] if "" in places else [])
+        net_total = sum((r["net"] for _, r in order), ZERO2)
+
+        def share(value):
+            return f"{(value / net_total * 100).quantize(Decimal('0.1'), rounding=ROUND_HALF_UP)}%" if net_total > 0 else "—"
+        rows = []
+        for key, r in order:
+            row = {"place": name_of.get(key, UNKNOWN_PLACE), "net": r["net"], "sales": r["sales"], "returns": r["returns"], "invoices": r["invoices"], "buyers": len(r["buyers"]), "share": share(r["net"])}
+            row.update({f"b_{label}": r["buckets"].get(label, ZERO2) for label in buckets})
+            rows.append(row)
+        cols = [col("place", "البلد"), col("net", "صافي المبيعات", "money"), col("sales", "قيمة البيع", "money"), col("returns", "قيمة المرتجع", "money"), col("invoices", "عدد الفواتير", "count"),
+                col("buyers", "عدد العملاء", "count"), col("share", "النسبة")]
+        time_cols = [col("place", "البلد")] + [col(f"b_{label}", label, "money") for label in buckets] + [col("net", "الإجمالي", "money")]
+        partial = " — جزئي" if unknown_amounts else ""
+        totals = [total("صافي المبيعات" + partial, net_total, "money", "قيمة البيع ناقص المرتجع" + (f" • يستثني {unknown_amounts} فاتورة قديمة غير معلومة القيمة" if unknown_amounts else "")),
+                  total("عدد البلدان", len(ranked), "count", "بدون «غير محدد»")]
+        if ranked:
+            totals.append(total("أعلى بلد", f"{name_of[ranked[0][0]]} — {share(ranked[0][1]['net'])}", "text", "من صافي المبيعات"))
+        if "" in places:
+            unknown_net = places[""]["net"]
+            totals.append(total("مبيعات بلا بلد محدد", unknown_net, "money", f"{share(unknown_net)} من الصافي: عميل بلا «مكان» أو فاتورة بلا عميل"))
+        top = [{"label": name_of[k], "value": r["net"]} for k, r in ranked if r["net"] > 0]                      # a bar is a length: a place with a negative net stays in the table only
+        rest = top[PLACE_RANK_LIMIT:]
+        rank_rows = top[:PLACE_RANK_LIMIT] + ([{"label": "أخرى", "value": sum((x["value"] for x in rest), ZERO2)}] if rest else [])
+        bars = [{"key": "places_rank", "title": "ترتيب البلدان بصافي المبيعات (جنيه)", "tone": "receivable", "rows": rank_rows}] if rank_rows else []
+        series = [{"name": name_of[k], "tone": f"y{n}", "values": [r["buckets"].get(label, ZERO2) for label in buckets]} for n, (k, r) in enumerate(ranked[:PLACE_LINE_LIMIT])]
+        lines = [{"key": "places_time", "title": "صافي المبيعات حسب البلد (جنيه)", "labels": buckets, "series": series}] if series and len(buckets) >= 2 else []
+        meaning = ["البلد: حقل «المكان» في بطاقة العميل كما هو؛ تُوحَّد الهمزات والتاء المربوطة والمسافات عند التجميع، والعميل بلا مكان أو الفاتورة بلا عميل تحت «غير محدد».",
+                   "صافي المبيعات: قيمة فواتير البيع والبيع مع شراء كسر ناقص قيمة المرتجع، وكل مستند في شهره؛ المعكوس والملغي لا يدخل، وشراء الكسر والاستبدال ليسا مبيعات.",
+                   "الفاتورة القديمة غير معلومة القيمة لا تُحسب صفرًا: تُستثنى ويُوسَم الإجمالي «جزئي».",
+                   "الرسم يعرض أكبر 12 بلدًا (والباقي «أخرى»)، والخط أكبر 5 بلاد عبر الأشهر أو السنين؛ الأرقام الدقيقة في الجدول."]
+        return {"meaning": meaning, "tables": [table("places", "البلدان", cols, rows), table("places_time", "صافي المبيعات حسب " + ("الشهر" if group == "month" else "السنة"), time_cols, rows)], "totals": totals, "bars": bars, "lines": lines}
 
     # ------------------------------------------------------------------ 2. available stock
     def _stock(self, repo, gate, filters, start, end):

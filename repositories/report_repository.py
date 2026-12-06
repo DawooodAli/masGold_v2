@@ -108,6 +108,13 @@ class ReportRepository(InvoiceAmountReads, PriceSeriesReads, BaseRepository):
             ORDER BY t.occurred_at, t.id
             """, ("EXCHANGE", start, end_exclusive))
 
+    def customer_places(self, ids):
+        """The `place` (المكان) of the given customers, one SELECT; no ids, no statement. Display only: the report groups on it, it never writes it."""
+        ids = sorted({int(i) for i in ids})
+        if not ids:
+            return []
+        return self._fetch_all(f"SELECT id, place FROM customers WHERE id IN ({_marks(ids)})", tuple(ids))
+
     # ------------------------------------------------------------------ available stock (pieces)
     def stock_items(self, statuses):
         """One row per inventory piece in the given statuses with its ACTIVE barcode and the invoice that last used it (a line of a non-draft invoice)."""

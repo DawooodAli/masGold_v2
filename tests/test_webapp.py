@@ -114,7 +114,7 @@ class ApiTests(unittest.TestCase):
     def test_the_home_page_has_one_card_per_module_the_user_may_use(self):
         api = make_api()
         modules = api.overview(api.login("admin", "secret"))["modules"]
-        self.assertEqual([m["key"] for m in modules], ["daily", "treasury", "reviews", "customers", "suppliers", "inventory", "stocktake", "markets", "calc", "reports", "kpi", "goldprofit", "staff", "verify"])
+        self.assertEqual([m["key"] for m in modules], ["daily", "treasury", "reviews", "customers", "suppliers", "inventory", "stocktake", "markets", "calc", "reports", "kpi", "places", "goldprofit", "staff", "verify"])
         self.assertEqual([m["group"] for m in modules][:4], ["اليوم"] * 3 + ["الحسابات"])                       # owner 2026-11-18: the home page is grouped; what was drawn twice (bank / cash flow, currency) is gone
         self.assertFalse({"cashflow", "bankflow", "currency"} & {m["key"] for m in modules})
         by_key = {m["key"]: m for m in modules}
@@ -142,6 +142,30 @@ class ApiTests(unittest.TestCase):
         only_customers = make_api({"APP_LOGIN", "REPORTS_VIEW", "CUSTOMERS_VIEW"})
         keys = [m["key"] for m in only_customers.overview(only_customers.login("admin", "secret"))["modules"]]
         self.assertIn("customers", keys)
+
+    def test_the_places_report_is_its_own_card_and_answers_with_charts_two_tables_and_the_group_filter(self):
+        api = make_api()
+        token = api.login("admin", "secret")
+        modules = {m["key"]: m for m in api.overview(token)["modules"]}
+        self.assertEqual((modules["places"]["group"], [r["key"] for g in modules["places"]["groups"] for r in g["reports"]]), ("التحليل", ["places"]))
+        self.assertNotIn("places", [r["key"] for g in modules["reports"]["groups"] for r in g["reports"]])      # a report belongs to ONE card
+        view = api.report(token, "places", {"evil": "x"})
+        self.assertEqual((view["filters"]["from"], view["filters"]["to"]), ("2026-01-01", "2026-10-20"))        # the whole year so far, like the desktop
+        self.assertNotIn("evil", view["filters"])
+        self.assertEqual([s["key"] for s in view["filterSpecs"]], ["group"])
+        self.assertEqual([t["key"] for t in view["tables"]], ["places", "places_time"])
+        self.assertEqual(view["bars"][0]["key"], "places_rank")
+        self.assertEqual([s["tone"] for s in view["lines"][0]["series"]], ["y0"])                                  # the colour keys the iPad page already draws (y0..yN)
+        self.assertTrue(all(isinstance(c, str) for t in view["tables"] for r in t["rows"] for c in r["cells"]))
+        json.dumps(view, default=str)
+        year = api.report(token, "places", {"group": "year"})
+        self.assertEqual([c["title"] for c in year["tables"][1]["columns"]], ["البلد", "2026", "الإجمالي"])
+        self.assertEqual(year["lines"], [])                                                                          # one year: no line, the ranking and the tables stay
+        no_customers = make_api(OWNER - {"CUSTOMERS_VIEW"})
+        self.assertNotIn("places", [m["key"] for m in no_customers.overview(no_customers.login("admin", "secret"))["modules"]])
+        with self.assertRaises(ApiError) as refused:
+            no_customers.report(no_customers.login("admin", "secret"), "places", {})
+        self.assertEqual(refused.exception.status, 403)
 
     def test_a_user_without_any_report_right_cannot_log_in(self):
         api = make_api({"APP_LOGIN"})
