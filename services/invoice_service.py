@@ -1399,6 +1399,8 @@ class InvoiceService:
                     invoice_id=invoice_id, line_number=line_number, item=item,
                     gold_price_per_gram=line.gold_price_per_gram, making_per_gram=line.making_per_gram,
                     making_total=line.making_total, gross_total=line.gold_value, line_total=line.line_total,
+                    # The piece card's notes, frozen on the line so the printed invoice shows them (owner 2026-12-10).
+                    notes=(item.get("item_notes") or "").strip() or None,
                     identification_method=draft_line.identified_by)
                 invoices.mark_item_sold(inventory_item_id=item["inventory_item_id"],
                                         updated_by_user_id=actor.user_id)

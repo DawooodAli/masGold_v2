@@ -983,6 +983,17 @@ class MakingFromInvoiceTotalOnlyTests(InvoiceServiceTestCase):
         self.assertEqual(self.store.lines[0][1]["making_total"], D("1277.38"))
         self.assertEqual([m["amount_delta"] for m in self.store.cash_movements], [D("84000.00")])   # real money only
 
+    def test_a_scanned_piece_keeps_its_card_notes_on_the_saved_line(self):
+        # Owner 2026-12-10: the notes shown beside a scanned piece are printed on the invoice too.
+        self.store.items["100"]["item_notes"] = "  فص زركون  "
+        self.finalize(InvoiceDraft(5, "12", (sale(),), (), (cash("85000"),), invoice_total="85000"))
+        self.assertEqual(self.store.lines[0][1]["notes"], "فص زركون")
+
+    def test_a_scanned_piece_without_card_notes_saves_no_notes(self):
+        self.store.items["100"]["item_notes"] = "   "
+        self.finalize(InvoiceDraft(5, "12", (sale(),), (), (cash("85000"),), invoice_total="85000"))
+        self.assertIsNone(self.store.lines[0][1].get("notes"))
+
 
 
 class DuplicateSaleItemTests(InvoiceServiceTestCase):
