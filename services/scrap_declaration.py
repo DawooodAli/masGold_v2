@@ -48,9 +48,11 @@ def _rate(value):
     return f"{number:,.0f}" if number == number.to_integral_value() else f"{number:,.2f}"
 
 
-def declaration_data(customer_name, when, old_lines, preview_lines):
+def declaration_data(customer_name, when, old_lines, preview_lines, typed_total=None):
     """old_lines: the invoice's scrap lines (karat, weight, scrap_kind); preview_lines: the service's
-    calculated old_gold_lines in the same order. Raises ValueError when there is nothing calculated."""
+    calculated old_gold_lines in the same order. `typed_total`: the amount the cashier typed (owner 2026-12-14); when
+    positive it is printed as the total exactly as typed, the rows stay the calculated lines.
+    Raises ValueError when there is nothing calculated."""
     if not old_lines or len(preview_lines or []) != len(old_lines):
         raise ValueError(NOTHING_TEXT)
     rows, total = [], Decimal("0")
@@ -64,8 +66,13 @@ def declaration_data(customer_name, when, old_lines, preview_lines):
         rows.append(DeclarationRow(item=f"{kind} عيار {line.get('karat')}", weight=f"{_dec(line.get('weight')):.2f}",
                                    price=_rate(calc.get("gold_price_per_gram")), discount=percent, amount=whole(amount)))
         total += amount
+    if typed_total is not None and Decimal(typed_total) > 0:
+        total = Decimal(typed_total)
+        total_text = _rate(total)
+    else:
+        total_text = whole(total)
     return Declaration(customer_name=(customer_name or "").strip(), date_text=when.strftime("%d-%m-%Y"),
-                       rows=tuple(rows), total=whole(total), total_exact=total)
+                       rows=tuple(rows), total=total_text, total_exact=total)
 
 
 # ------------------------------------------------------------------ drawing (millimetres on the page)

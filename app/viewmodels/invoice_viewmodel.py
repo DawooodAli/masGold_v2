@@ -1547,7 +1547,8 @@ class InvoiceViewModel(QObject):
         olds = [{"karat": line["karat"], "weight": line["weight"], "scrap_kind": line.get("scrap_kind")}
                 for line in self._olds]
         try:
-            data = scrap_declaration.declaration_data(name, datetime.now(), olds, self._preview_lines("old_gold_lines"))
+            data = scrap_declaration.declaration_data(name, datetime.now(), olds, self._preview_lines("old_gold_lines"),
+                                                      typed_total=self._typed_scrap_total())
         except ValueError as exc:
             return str(exc)
         printing = getattr(self._print_service_instance(), "print_declaration", None)
@@ -1555,6 +1556,13 @@ class InvoiceViewModel(QObject):
             return "الطباعة غير متاحة."
         _printed, message = printing(data)
         return message
+
+    def _typed_scrap_total(self):
+        """Scrap-only invoice: what the cashier typed for the customer (real money legs + account part) is the
+        amount the declaration states. With sold pieces the typed total belongs to the whole invoice, so None."""
+        if self._sales or self._described:
+            return None
+        return self._legs_total() + (_decimal(self._account_amount) or Decimal("0"))
 
     @Slot()
     def openPrintingSettings(self):

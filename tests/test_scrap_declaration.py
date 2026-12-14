@@ -46,6 +46,19 @@ class DeclarationDataTests(unittest.TestCase):
         self.assertEqual(data.total_exact, D("17292.99"))
 
 
+    def test_a_typed_total_replaces_the_calculated_one_exactly_as_typed(self):
+        # Owner 2026-12-14: the printed total is what the cashier typed, not the program's figure.
+        olds = [{"karat": 21, "weight": "10.00", "scrap_kind": ""}]
+        preview = [preview_line("6200.00", "62000.00", "930.00", "61070.00")]
+        data = sd.declaration_data("محمد", datetime(2026, 12, 14), olds, preview, typed_total=D("61142"))
+        self.assertEqual((data.total, data.total_exact), ("61,142", D("61142")))
+        self.assertEqual(data.rows[0].amount, "61,070")          # the rows stay the calculated lines
+        cents = sd.declaration_data("محمد", datetime(2026, 12, 14), olds, preview, typed_total=D("61142.50"))
+        self.assertEqual(cents.total, "61,142.50")
+        zero = sd.declaration_data("محمد", datetime(2026, 12, 14), olds, preview, typed_total=D("0"))
+        self.assertEqual(zero.total, "61,070")                   # nothing typed yet: the calculated total
+
+
 class DeclarationDrawingTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

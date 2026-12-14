@@ -350,9 +350,19 @@ class InvoiceViewModelTests(unittest.TestCase):
         self.printer.print_declaration = lambda data: (self.printer.declarations.append(data) or (True, "تم إرسال الإقرار للطابعة."))
         self.assertEqual(self.vm.printScrapDeclaration(), "تم إرسال الإقرار للطابعة.")
         data = self.printer.declarations[0]
-        self.assertEqual((data.customer_name, data.total), ("حسن محمود", "61,070"))
+        self.assertEqual((data.customer_name, data.total), ("حسن محمود", "61,140"))   # the typed amount, not the calculated 61,070
         self.assertEqual([(r.item, r.weight, r.discount) for r in data.rows], [("كسر عيار 21", "10.00", "1.5%")])
         self.assertFalse([c for c in self.service.calls if c[0] == "finalize"])        # printing saves nothing
+
+    def test_the_declaration_total_is_the_amount_typed_for_a_scrap_only_invoice(self):
+        self.old_gold_only_ready()                                     # one cash leg typed: 61,140
+        self.service.preview_result = preview(old_gold_lines=[{"gold_price_per_gram": "6200.00", "gross_total": "62000.00",
+                                                               "discount_amount": "930.00", "line_total": "61070.00"}])
+        self.preview_now()
+        self.printer.declarations = []
+        self.printer.print_declaration = lambda data: (self.printer.declarations.append(data) or (True, "ok"))
+        self.vm.printScrapDeclaration()
+        self.assertEqual(self.printer.declarations[0].total, "61,140")     # typed, not the calculated 61,070
 
     def test_no_scrap_no_declaration(self):
         self.printer.print_declaration = lambda data: self.fail("the printer must not be called")
