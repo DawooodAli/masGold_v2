@@ -86,6 +86,10 @@ class UiPrinter:
     def bill_printer_ready(self):
         return self.ready
 
+    def print_declaration(self, data):
+        self.declarations = getattr(self, "declarations", []) + [data]
+        return True, "تم إرسال الإقرار للطابعة. ضع ورقة A5 بيضاء."
+
     def print_invoice(self, invoice_id, *, _expected_actor=None, **mode):
         from services.invoice_print_service import PrintOutcome
         self.calls.append(invoice_id)
@@ -868,6 +872,26 @@ class InvoicePageTests(unittest.TestCase):
             self.assertEqual(self.vm._new_customer["place"], "اجهور")
             self.assertTrue(self.item("invoiceBarcodeField").property("activeFocus"), "focus does not move on to the barcode")
             self.type_into("customerPlaceField", "")
+
+    def test_the_scrap_declaration_button_prints_the_scrap_on_screen(self):
+        # Owner 2026-12-14: «طباعة إقرار بيع» under the scrap table, only when there is scrap.
+        self.select_salesperson()
+        self.assertFalse(self.item("printScrapDeclaration").property("visible"))
+        self.add_old_gold(21, "10")
+        self.settle()
+        for width, height in SIZES:
+            self.root.setWidth(width)
+            self.root.setHeight(height)
+            QTest.qWait(150)
+            self.settle()
+            button = self.item("printScrapDeclaration")
+            self.assertTrue(button.property("visible"), f"{width}x{height}")
+            self.assert_inside_window(button)
+            self.click("printScrapDeclaration")
+            self.wait_until(lambda: "الإقرار" in self.text("declarationNote"), "no message after printing")
+            self.snapshot(f"declaration-{width}x{height}")
+        self.assertEqual(len(self.printer.declarations), 3)
+        self.assertEqual([r.item for r in self.printer.declarations[0].rows], ["كسر عيار 21"])
 
     def test_plain_enter_keeps_the_typed_place_so_a_new_village_can_be_entered(self):
         self.add_places()

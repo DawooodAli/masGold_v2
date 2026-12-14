@@ -1894,6 +1894,38 @@ Item {
                                 totals: invoiceVM.weightTotals.bought
                                 accent: theme.priceBuy
                             }
+
+                            // Owner 2026-12-14: «إقرار بيع مشغولات ذهبية» for the customer to sign (white A5, nothing saved).
+                            RowLayout {
+                                visible: invoiceVM.oldGoldCount > 0
+                                Layout.fillWidth: true
+                                Layout.margins: 2
+                                layoutDirection: Qt.RightToLeft
+                                spacing: 6
+                                SmallButton {
+                                    objectName: "printScrapDeclaration"
+                                    text: "طباعة إقرار بيع"
+                                    implicitHeight: 30
+                                    onClicked: {
+                                        declarationNote.text = invoiceVM.printScrapDeclaration()
+                                        declarationNoteTimer.restart()
+                                    }
+                                }
+                                Label {
+                                    id: declarationNote
+                                    objectName: "declarationNote"
+                                    Layout.fillWidth: true
+                                    color: theme.textMuted
+                                    font.family: "Cairo"
+                                    font.pixelSize: theme.fontCaption
+                                    horizontalAlignment: Text.AlignRight
+                                    elide: Text.ElideLeft
+                                    ToolTip.visible: noteHover.hovered && truncated
+                                    ToolTip.text: text
+                                    HoverHandler { id: noteHover }
+                                }
+                                Timer { id: declarationNoteTimer; interval: 8000; onTriggered: declarationNote.text = "" }
+                            }
                         }
                     }
                 }

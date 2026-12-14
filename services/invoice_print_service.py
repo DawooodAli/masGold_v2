@@ -383,6 +383,30 @@ class InvoicePrintService:
             painter.end()
         return True, PRINT_SENT_TEXT, None
 
+    def print_declaration(self, data):
+        """«إقرار بيع مشغولات ذهبية» on the Bill printer, WHITE A5 portrait paper (owner 2026-12-14).
+        (printed, message); reads and writes nothing."""
+        from PySide6.QtGui import QPainter
+        from PySide6.QtPrintSupport import QPrinter
+        from services import scrap_declaration
+
+        ready, message = self.bill_printer_ready()
+        if not ready:
+            return False, message
+        printer = QPrinter(QPrinter.HighResolution)
+        ok, message = scrap_declaration.configure_printer(printer, self.bill_printer())
+        if not ok:
+            return False, message
+        printer.setDocName("masGold declaration")
+        painter = QPainter()
+        if not painter.begin(printer):
+            return False, "تعذر بدء الطباعة على طابعة الفواتير."
+        try:
+            scrap_declaration.paint(painter, data, printer.resolution() / 25.4)
+        finally:
+            painter.end()
+        return True, "تم إرسال الإقرار للطابعة. ضع ورقة A5 بيضاء."
+
     # ------------------------------------------------------------ test / calibration page (no database)
 
     @staticmethod

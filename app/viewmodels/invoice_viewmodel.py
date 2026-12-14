@@ -1537,6 +1537,25 @@ class InvoiceViewModel(QObject):
         ready, message = check()
         return "" if ready else message
 
+    @Slot(result=str)
+    def printScrapDeclaration(self):
+        """Owner 2026-12-14: «إقرار بيع مشغولات ذهبية» for the customer to sign, filled from the calculated
+        scrap lines on screen and the typed customer name. A paper only: nothing is saved."""
+        from datetime import datetime
+        from services import scrap_declaration
+        name = (self._customer.get("name") if self._customer else self._new_customer.get("name")) or ""
+        olds = [{"karat": line["karat"], "weight": line["weight"], "scrap_kind": line.get("scrap_kind")}
+                for line in self._olds]
+        try:
+            data = scrap_declaration.declaration_data(name, datetime.now(), olds, self._preview_lines("old_gold_lines"))
+        except ValueError as exc:
+            return str(exc)
+        printing = getattr(self._print_service_instance(), "print_declaration", None)
+        if printing is None:
+            return "الطباعة غير متاحة."
+        _printed, message = printing(data)
+        return message
+
     @Slot()
     def openPrintingSettings(self):
         self.printingSettingsRequested.emit()

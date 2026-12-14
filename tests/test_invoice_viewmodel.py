@@ -339,6 +339,25 @@ class InvoiceViewModelTests(unittest.TestCase):
         self.vm.setLegAmount(0, "61140")
         self.preview_now()
 
+    def test_the_scrap_declaration_prints_the_calculated_scrap_lines_with_the_typed_name(self):
+        # Owner 2026-12-14: «إقرار بيع» on white A5, filled from the scrap lines on screen; nothing is saved.
+        self.old_gold_only_ready()
+        self.service.preview_result = preview(old_gold_lines=[{"gold_price_per_gram": "6200.00", "gross_total": "62000.00",
+                                                               "discount_amount": "930.00", "line_total": "61070.00"}])
+        self.vm.setNewCustomer("  حسن محمود ", "", "")
+        self.preview_now()
+        self.printer.declarations = []
+        self.printer.print_declaration = lambda data: (self.printer.declarations.append(data) or (True, "تم إرسال الإقرار للطابعة."))
+        self.assertEqual(self.vm.printScrapDeclaration(), "تم إرسال الإقرار للطابعة.")
+        data = self.printer.declarations[0]
+        self.assertEqual((data.customer_name, data.total), ("حسن محمود", "61,070"))
+        self.assertEqual([(r.item, r.weight, r.discount) for r in data.rows], [("كسر عيار 21", "10.00", "1.5%")])
+        self.assertFalse([c for c in self.service.calls if c[0] == "finalize"])        # printing saves nothing
+
+    def test_no_scrap_no_declaration(self):
+        self.printer.print_declaration = lambda data: self.fail("the printer must not be called")
+        self.assertIn("أضف الكسر", self.vm.printScrapDeclaration())
+
     def test_old_gold_only_is_not_printable_and_a_print_request_is_dropped(self):
         self.old_gold_only_ready()
         self.assertFalse(self.vm.printable)
