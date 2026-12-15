@@ -208,8 +208,8 @@ class FakeDeadCash:
     def context(self, customer, *, _expected_actor=None):
         return {"customer_id": str(customer), "name": "عميل", "balance": "1500.00", "eligible": True}
 
-    def write_off(self, customer, amount, reason, password, expected, key, *, silent=True, _expected_actor=None):
-        self.calls.append((customer, amount, reason, password, expected, key, silent))
+    def write_off(self, customer, amount, reason, password, expected, key, *, silent=True, require_password=True, _expected_actor=None):
+        self.calls.append((customer, amount, reason, password, expected, key, silent, require_password))
         if self.fail:
             raise self.fail
         return {"id": "5", "code": "DC000005", "amount": amount, "balance_before": expected, "balance_after": "0.00", "duplicate": False}
@@ -243,10 +243,10 @@ class CustomersAndWriteOffTests(unittest.TestCase):
         self.assertFalse(limited.overview(limited.login("admin", "secret"))["canWriteOff"])
 
     def test_a_write_off_goes_through_the_desktop_service_with_the_typed_values_and_never_trusts_the_page_for_identity(self):
-        result = self.api.write_off(self.token, {"customer": "17", "amount": "500", "reason": "عميل مسافر", "password": "pw", "expected_balance": "1500.00",
+        result = self.api.write_off(self.token, {"customer": "17", "amount": "500", "reason": "عميل مسافر", "expected_balance": "1500.00",
                                                  "request_key": "11111111-1111-4111-8111-111111111111", "user_id": "999", "silent": False})
         self.assertEqual(result["code"], "DC000005")
-        self.assertEqual(self.fake.calls, [("17", "500", "عميل مسافر", "pw", "1500.00", "11111111-1111-4111-8111-111111111111", True)])   # silent stays the owner default; no user id exists
+        self.assertEqual(self.fake.calls, [("17", "500", "عميل مسافر", "", "1500.00", "11111111-1111-4111-8111-111111111111", True, False)])   # silent stays the owner default; no password is sent or asked; no user id exists
         context = self.api.deadcash_context(self.token, {"customer": "17"})
         self.assertEqual(context["balance"], "1500.00")
 

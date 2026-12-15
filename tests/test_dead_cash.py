@@ -254,6 +254,12 @@ class WriteOffTests(DeadCashCase):
         self.refused("PASSWORD_INVALID", lambda: self.write_off(password="wrong"))
         self.assertEqual(self.authentication.calls, [3])                        # the logged-in actor's own password
 
+    def test_the_ipad_write_off_needs_no_password_but_keeps_the_actor_and_the_right(self):
+        self.service.write_off("12", "8000", "عميل مسافر ولا يمكن التحصيل", "", str(self.store.balance()), str(uuid4()), silent=True, require_password=False)
+        self.assertEqual(self.authentication.calls, [])                          # no re-authentication happened
+        with self.assertRaises(PermissionError):
+            self.make(CASHIER).write_off("12", "1", "سبب", "", str(self.store.balance()), str(uuid4()), require_password=False)
+
     def test_permission_rules(self):
         with self.assertRaises(PermissionError):
             self.write_off(service=self.make(CASHIER))                           # settle ≠ erase receivables

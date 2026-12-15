@@ -188,10 +188,10 @@ class WebReports:
         entry = self._entry(token)
         service = self._deadcash(entry)
         text = lambda name: str(body.get(name) if body.get(name) is not None else "")
-        password = body.get("password")
         try:
-            return service.write_off(text("customer"), text("amount"), text("reason"), password if isinstance(password, str) else "", text("expected_balance"), text("request_key"),
-                                     silent=True, _expected_actor=entry.session.current_actor())
+            # No password on the iPad (owner 2026-12-15): the signed-in actor and DEAD_CASH_MANAGE are still checked by the service.
+            return service.write_off(text("customer"), text("amount"), text("reason"), "", text("expected_balance"), text("request_key"),
+                                     silent=True, require_password=False, _expected_actor=entry.session.current_actor())
         except PermissionError as exc:
             raise ApiError(403, str(exc)) from None
         except DeadCashError as exc:
@@ -201,8 +201,6 @@ class WebReports:
         except Exception:
             logger.exception("dead cash write-off failed")
             raise ApiError(500, "تعذر تنفيذ الشطب؛ راجع الرصيد ثم أعد المحاولة.") from None
-        finally:
-            password = None
 
     def _deadcash(self, entry):
         if getattr(entry, "deadcash", None) is None:

@@ -617,17 +617,16 @@ async function openWriteOff(row) {
   render();
 }
 
-async function submitWriteOff(w, password) {
+async function submitWriteOff(w) {
   w.busy = true; w.error = "";
   render();
   try {
     w.done = await call("/api/deadcash/writeoff", { method: "POST", body: JSON.stringify({
-      customer: w.ctx.customer_id, amount: w.amount, reason: w.reason, password, expected_balance: w.ctx.balance, request_key: w.key }) });
+      customer: w.ctx.customer_id, amount: w.amount, reason: w.reason, expected_balance: w.ctx.balance, request_key: w.key }) });
   } catch (e) {
     if (e.status === 401) { showLogin("انتهت الجلسة، سجّل الدخول من جديد."); return; }
     w.error = e.message;
   }
-  password = "";
   w.busy = false;
   render();
 }
@@ -645,14 +644,13 @@ function renderWriteOff(w) {
     } else {
       const amount = el("input", { type: "text", inputmode: "decimal", value: w.amount, oninput: (e) => { w.amount = e.target.value; } });
       const reason = el("input", { type: "text", value: w.reason, placeholder: "مثلاً: عميل مسافر وانقطع التواصل", oninput: (e) => { w.reason = e.target.value; } });
-      const password = el("input", { type: "password", autocomplete: "current-password", placeholder: "كلمة مرورك الحالية" });
       const confirm = el("input", { type: "checkbox" });
       const go = el("button", { class: "btn primary", text: "تنفيذ الشطب", disabled: true });
-      const sync = () => { go.disabled = !(confirm.checked && password.value && w.reason.trim() && w.amount.trim()); };
-      [confirm, password, reason, amount].forEach((n) => { n.addEventListener("input", sync); n.addEventListener("change", sync); });
-      go.addEventListener("click", () => { const p = password.value; password.value = ""; submitWriteOff(w, p); });
+      const sync = () => { go.disabled = !(confirm.checked && w.reason.trim() && w.amount.trim()); };
+      [confirm, reason, amount].forEach((n) => { n.addEventListener("input", sync); n.addEventListener("change", sync); });
+      go.addEventListener("click", () => { submitWriteOff(w); });
       body.append(el("div", { class: "note-box", text: "الرصيد المستحق على العميل الآن: " + w.ctx.balance + " ج. الشطب لا يحرّك أي نقدية أو بنك، ويُسجَّل في دفتر العميل وفي سجل التدقيق باسمك." }),
-        el("div", { class: "filters" }, field("مبلغ الشطب (ج)", amount), field("السبب (إجباري)", reason), field("كلمة المرور", password)),
+        el("div", { class: "filters" }, field("مبلغ الشطب (ج)", amount), field("السبب (إجباري)", reason)),
         el("label", { class: "confirm" }, confirm, " أؤكد أن هذا الرصيد غير قابل للتحصيل وأريد شطبه"), go);
     }
   }

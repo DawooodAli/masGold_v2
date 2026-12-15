@@ -145,10 +145,11 @@ class DeadCashService:
 
     # ------------------------------------------------------------ write-off
     def write_off(self, customer_id, amount, reason, password, expected_balance, request_key, *,
-                  silent=True, _expected_actor=None):
+                  silent=True, require_password=True, _expected_actor=None):
         """`silent` (the owner's default): the write-off creates NO DEAD_CASH_WARNING flag, so nothing warns when the
         customer is picked in a new invoice; unchecked, the flag is created as before. Either way the write-off,
-        its ledger row and its audit stay."""
+        its ledger row and its audit stay. `require_password=False` (the iPad only, owner 2026-12-15) skips the
+        re-authentication; the signed-in actor and DEAD_CASH_MANAGE are still checked in the transaction."""
         session_actor = self._actor(_expected_actor, MANAGE)
         cid = str(CustomerService._customer_id(customer_id))
         value = _money(amount, "AMOUNT_INVALID", "اكتب مبلغ الشطب بالأرقام بخانتين عشريتين على الأكثر.")
@@ -164,7 +165,8 @@ class DeadCashService:
         silent = bool(silent)
         digest = hashlib.sha256(json.dumps([cid, str(value), reason, str(expected)] + ([] if silent else ["warn"]), ensure_ascii=False)
                                 .encode()).hexdigest()
-        self._confirm_password(session_actor, password)
+        if require_password:
+            self._confirm_password(session_actor, password)
         with self._transaction() as connection:
             actor = self._authorization.require_permission_for_write(connection, session_actor, MANAGE)
             repository = self._repository(connection)
