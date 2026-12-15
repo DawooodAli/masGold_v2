@@ -203,7 +203,7 @@ class ExtrasTests(unittest.TestCase):
         self.assertTrue(row["text"].startswith("تنبيه عاجل"))
         self.assertEqual((row["invoiceNumber"], row["invoiceId"], row["reviewId"]), ("", "", "12"))      # no invoice; closable with «تمت المراجعة» like the other simple reviews
 
-    def test_review_done_needs_the_password_and_reaches_the_service_with_the_session_actor(self):
+    def test_review_done_needs_no_password_and_reaches_the_service_with_the_session_actor(self):
         calls, outer = [], self
 
         class Reviews:
@@ -216,16 +216,13 @@ class ExtrasTests(unittest.TestCase):
                     raise outer.refuse
         self.refuse = None
         with mock.patch("webapp.extras.ManagementReviewService", Reviews):
-            with self.assertRaises(ApiError) as wrong:
-                self.extras.review_done(self.token, {"review_id": "5", "password": "bad"})
-            self.assertEqual((wrong.exception.status, calls), (400, []))
-            self.assertEqual(self.extras.review_done(self.token, {"review_id": "5", "password": "secret", "user_id": "999"}), {"ok": True})
+            self.assertEqual(self.extras.review_done(self.token, {"review_id": "5", "user_id": "999"}), {"ok": True})
             self.assertEqual(len(calls), 1)
             self.assertEqual(calls[0][0], "5")
             self.assertNotEqual(calls[0][1], "999")
             self.refuse = InspectionError("REVIEW_ALREADY_RESOLVED", "تمت مراجعة هذا البند من قبل.")
             with self.assertRaises(ApiError) as again:
-                self.extras.review_done(self.token, {"review_id": "5", "password": "secret"})
+                self.extras.review_done(self.token, {"review_id": "5"})
             self.assertEqual(again.exception.status, 409)
 
     # ---- csv

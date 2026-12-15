@@ -642,14 +642,11 @@ class Extras:
         return {"total": total, "sections": sections}
 
     def review_done(self, token, body):
-        """«تمت المراجعة» on a pricing / cash-settlement / discount review: the current password is re-verified, MANAGEMENT_REVIEW is rechecked by the service in its transaction."""
+        """«تمت المراجعة» on a pricing / cash-settlement / discount review. No password (owner 2026-12-15: the signed-in manager is enough); MANAGEMENT_REVIEW is rechecked by the service in its transaction."""
         entry = self._api._entry(token)
         actor = entry.session.current_actor()
-        password = body.get("password")
         if "MANAGEMENT_REVIEW" not in actor.permissions:
             raise ApiError(403, "تأكيد المراجعة للمدير فقط.")
-        self._confirm_password(actor, password)
-        password = None
         try:
             ManagementReviewService(entry.session).mark_reviewed(str(body.get("review_id") or ""), _expected_actor=actor)
         except PermissionError as exc:
