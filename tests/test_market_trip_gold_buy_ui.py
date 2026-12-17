@@ -93,6 +93,18 @@ class GoldBuyUiTests(base.MarketTripHeatPageTests):
         self.assertEqual((self.db.sup_gold, self.db.sm_making, self.db.settlements), ([], [], {}))
         self.assertEqual(self.warnings, [])
 
+    def test_a_purchase_paid_from_a_bank_account_is_not_limited_by_the_custody_cash(self):
+        """Owner 2026-12-17: with «تحويل من حساب بنكي / محفظة (لا يمس نقدية العهدة)» the dialog said the total was more than the custody cash and kept the button off."""
+        self.cash_trip("20000")
+        rows = [{"karatId": next(k["id"] for k in self.tvm.context["karats"] if "21" in k["text"]), "designation": "", "weight": "5", "price": "30000"}]
+        custody = self.tvm.previewBuy(rows, "CUSTODY")
+        self.assertFalse(custody["valid"])
+        self.assertIn("أكبر من المتاح", custody["error"])
+        bank = self.tvm.previewBuy(rows, "BANK")
+        self.assertEqual((bank["error"], bank["availableText"], bank["valid"]), ("", "", True))
+        self.assertIn("30,000", self.plain(bank["totalText"]))
+        self.assertEqual(self.tvm.previewBuy(rows)["error"], custody["error"])                 # the default stays the custody cash
+
     def type_replace(self, name, text):
         from PySide6.QtCore import Qt
         self.click(name)

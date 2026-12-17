@@ -667,10 +667,11 @@ class MarketTripViewModel(QObject):
         self.refresh()
         self.vendorRegistered.emit(result["id"])
 
-    @Slot("QVariantList", result="QVariantMap")
-    def previewBuy(self, lines):
+    @Slot("QVariantList", str, result="QVariantMap")
+    def previewBuy(self, lines, payment_method="CUSTODY"):
         """The total, the available cash and the reference deviation BEFORE submitting, from the service's own functions on the loaded context
-        (never QML arithmetic, no database read). The service recomputes and re-checks everything when it posts."""
+        (never QML arithmetic, no database read). The service recomputes and re-checks everything when it posts. Paid from a bank / wallet account
+        (`payment_method` BANK, 091) the custody cash is not touched, so its available amount is neither shown nor a limit (the service does the same)."""
         from services import setting_rules
         from services.market_trip_service import MarketTripService, TripError
         empty = {"valid": False, "error": "", "availableText": "", "totalText": "", "referenceText": "", "deviationText": "", "warning": False,
@@ -678,14 +679,15 @@ class MarketTripViewModel(QObject):
         if not self._detail:
             return empty
         available = self._detail["custody"]["cash"]["outstanding"]
-        base = {**empty, "availableText": f"المتاح من نقدية العهدة: {money(available)}"}
+        from_bank = str(payment_method or "").upper() == "BANK"
+        base = {**empty, "availableText": "" if from_bank else f"المتاح من نقدية العهدة: {money(available)}"}
         try:
             parsed = MarketTripService.parse_buy_lines(self._buy_lines(lines))
         except TripError as exc:
             started = any(str(l.get("karatId", "")).strip() or str(l.get("weight", "")).strip() or str(l.get("price", "")).strip() for l in (lines or []))
             return {**base, "error": str(exc) if started else ""}
         total = sum((l["price"] for l in parsed), Decimal("0.00"))
-        if total > available:
+        if total > available and not from_bank:
             return {**base, "totalText": money(total), "error": f"الإجمالي أكبر من المتاح من نقدية العهدة ({money(available)})."}
         karat_values = {int(k["id"]): int(str(k["text"]).replace("عيار", "").strip()) for k in self.context.get("karats", [])}
         prices = {int(k): Decimal(v) for k, v in self._reference_prices.items()}

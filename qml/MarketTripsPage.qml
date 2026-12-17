@@ -1678,7 +1678,7 @@ Item {
         property var lineRows: []
         readonly property var preview: {
             var known = page.detail.id !== undefined && page.ctx.safeName !== undefined
-            return known && page.vm ? page.vm.previewBuy(lineRows) : ({})
+            return known && page.vm ? page.vm.previewBuy(lineRows, payMethod) : ({})
         }
         function defaultDesignation() {
             for (var i = 0; i < designationChoices.length; ++i)
