@@ -115,18 +115,18 @@ class ViewModelStateTests(fx.ExchangeTestCase):
         self.vm._context = self.service.context("500")
         self.vm._selected = ["9"]
 
-    def add(self, item_id, final):
-        """Add a scanned replacement and the paid amount typed for it (owner 2026-12-18)."""
+    def add(self, item_id, paid=""):
+        """Add a scanned replacement and the money entered for it in the bar (owner 2026-12-18: no making is typed)."""
         row = self.service.find_replacement_by_barcode(f"B{item_id}")
         self.vm._append_row(dict(row, making="", identified_by="SCAN"))
-        self.vm._final = final
+        self.vm._amount = paid
         self.vm._preview_timer.stop()
         self.vm._on_preview((self.vm._economics, self.service.preview(self.vm._draft())), "")
 
     def test_removing_the_last_replacement_clears_everything(self):
-        self.add("402", "41290")
+        self.add("402")
         self.vm.payFullAmount()
-        self.assertEqual((self.vm.summary["finalAmount"], self.vm.amount), ("41,290 ج", "41290.00"))
+        self.assertEqual((self.vm.summary["finalAmount"], self.vm.amount), ("38,290 ج", "38290.00"))
         self.vm._preview_timer.stop()
         old = self.vm._preview
         key = self.vm._replacements[0]["key"]
@@ -140,35 +140,36 @@ class ViewModelStateTests(fx.ExchangeTestCase):
         self.assertFalse(self.vm.canFinalize)
 
     def test_changing_the_replacement_discards_the_previous_settlement(self):
-        self.add("402", "41290")
+        self.add("402")
         self.vm.payFullAmount()
+        self.vm.setPayDirection("SHOP_OWES")
         self.vm.removeReplacement(self.vm._replacements[0]["key"])
-        self.assertEqual(self.vm.finalAmount, "")                           # typed for the old piece: never kept
-        self.add("401", "400")
-        self.assertEqual((self.vm.amount, self.vm.summary["finalAmount"]), ("", "400 ج"))
-        self.assertEqual(self.vm.settlement["remainingText"], "المتبقي 400 ج")
+        self.assertEqual((self.vm.amount, self.vm.payDirection), ("", "CUSTOMER_OWES"))   # for the old piece: never kept
+        self.add("401")                                                     # same weight: the shop owes the 1,100 refund
+        self.assertEqual((self.vm.amount, self.vm.summary["finalAmount"], self.vm.payDirection),
+                         ("", "1,100 ج", "SHOP_OWES"))
+        self.assertEqual(self.vm.settlement["remainingText"], "المتبقي 1,100 ج")
         self.vm.payFullAmount()
-        self.assertEqual(self.vm.amount, "400.00")
-        self.vm.setFinalAmount("0")                                         # paid amount changed: settled again
-        self.assertEqual((self.vm.amount, self.vm.finalAmount), ("", "0"))
-        self.assertTrue(self.vm._preview)                                   # the old figures stay up while recomputing
-        self.assertFalse(self.vm.canFinalize)                               # ...but cannot be saved
-        self.vm.payFullAmount()                                             # nothing to copy while it recalculates
-        self.assertEqual(self.vm.amount, "")
+        self.assertEqual(self.vm.amount, "1100.00")
+        self.vm._preview_timer.stop()
+        self.assertTrue(self.vm._preview)
 
-    def test_missing_paid_amount_shows_an_incomplete_breakdown(self):
-        self.add("403", "")
+    def test_nothing_entered_shows_gold_minus_refund_and_waits_for_the_money(self):
+        self.add("403")
         s = self.vm.summary
-        self.assertEqual((s["complete"], s["statusText"], s["goldAmount"], s["makingRefund"], s["makingReplacement"],
-                          s["makingDifference"], s["finalAmount"], s["totalMode"]),
-                         (False, "الحساب غير مكتمل", "6,980 ج للعميل", "1,100 ج", "—", "غير مكتمل", "", True))
-        self.assertEqual(self.vm.problems, ["اكتب المبلغ المدفوع من العميل أو للعميل."])
-        self.assertEqual(self.vm.finalDirection, "SHOP_OWES")               # 403 gives the customer less gold
-        self.assertEqual(self.vm.settlement, {})
-        self.assertFalse(self.vm.canFinalize)
+        self.assertEqual((s["complete"], s["goldAmount"], s["makingRefund"], s["makingReplacement"], s["finalAmount"],
+                          s["totalMode"], s["reviewText"]),
+                         (True, "6,980 ج للعميل", "1,100 ج", "0 ج", "8,080 ج", True, ""))
+        self.assertEqual(self.vm.payDirection, "SHOP_OWES")                 # 403 gives the customer less gold
+        self.assertFalse(self.vm.canFinalize)                               # something must still be settled
+        self.vm._amount = "9000"                                            # more than the shop may pay: refused, bar stays open
+        self.vm._on_preview((self.vm._economics, self.service.preview(self.vm._draft())), "")
+        self.assertEqual((self.vm.summary["complete"], self.vm.settlement["needsMoney"], self.vm.canFinalize),
+                         (False, True, False))
+        self.assertIn("8,079.00", self.vm.settlement["remainingText"])
 
     def test_identity_is_visible_on_both_sides(self):
-        self.add("401", "300")
+        self.add("401")
         returned = next(l for l in self.vm.lines if l["lineId"] == "9")
         replacement = self.vm.replacements[0]
         self.assertEqual((returned["karat"], returned["weight"]),
@@ -255,24 +256,23 @@ class ExchangePageTests(fx.ExchangeTestCase):
         self.assertEqual(self.text("exchangeIncomplete"), "الاستبدال غير مكتمل")
         self.assertFalse(self.find("exchangeSave").property("enabled") if self.find("exchangeSave") else False)
         self.scan("B403")
-        self.wait_until(lambda: self.vm.summary.get("statusText") == "الحساب غير مكتمل")
+        self.wait_until(lambda: self.vm.summary.get("complete"))
         index = [l["lineId"] for l in self.vm.lines].index("9")
         self.assertEqual(self.text(f"exchangeReturnedIdentity_{index}"), "B205  •  #205")
         self.assertEqual(self.text("exchangeReplacementIdentity_0"), "B403  •  #403")
         self.assertIn("6,980", self.text("exchangeGoldAmount"))
-        self.assertEqual(self.text("exchangeMakingReplacement"), "—")
+        self.assertEqual(self.text("exchangeMakingReplacement"), "0 ج")
         self.assertIsNone(self.find("exchangeMaking_0"))                       # no making per gram column any more
-        self.assertIsNotNone(self.find("exchangePaidAmount"))
+        self.assertIsNone(self.find("exchangePaidAmount"))                     # nor a second amount row: the bar is the only input
         save = self.find("exchangeSave")
         self.assertFalse(save is not None and save.property("enabled"))
-        self.vm.setFinalAmount("6730")                                         # shop pays 6,730 (the default direction follows the gold)
-        self.wait_until(lambda: self.vm.summary.get("complete"))
-        # −6,979 gold + making − 1,100 refund = −6,730 → making 1,349 (shown in multiples of 5: 1,350); difference 249 (250).
+        self.vm.setAmount("6000")                                              # the shop pays 6,000 (direction follows the gold)
+        self.wait_until(lambda: self.vm.summary.get("finalAmount") == "6,000 ج")
+        # −6,979 gold + making − 1,100 refund = −6,000 → making 2,079 (shown in multiples of 5: 2,080); difference 979 (980).
         self.wait_until(lambda: self.find("exchangeFinalAmount") is not None)
-        self.assertIn("6,730", self.text("exchangeFinalAmount"))
-        self.assertIn("1,350", self.text("exchangeMakingReplacement"))
-        self.assertIn("250", self.text("exchangeMakingDifference"))
-        self.assertIsNone(self.find("exchangeRounding"))                       # the typed amount is exact: nothing to round
+        self.assertIn("6,000", self.text("exchangeFinalAmount"))
+        self.assertIn("2,080", self.text("exchangeMakingReplacement"))
+        self.assertIn("980", self.text("exchangeMakingDifference"))
         self.vm.removeReplacement(self.vm._replacements[0]["key"])
         self.wait_until(lambda: self.find("exchangeIncomplete") is not None
                         and self.text("exchangeIncomplete") == "الاستبدال غير مكتمل")
@@ -280,29 +280,30 @@ class ExchangePageTests(fx.ExchangeTestCase):
         self.assertEqual(self.warnings, [])
 
 
-    def test_the_paid_amount_row_is_typed_by_real_keys_and_fits_every_size(self):
-        """Owner 2026-12-18: «الفرق المدفوع» (who pays + the amount) replaces the per-gram making. Real key presses
-        reach the field, it keeps the focus while the calculation refreshes, and the row is inside the window at
-        1440×900, 1280×800 and 1080×680."""
+    def test_the_money_is_typed_by_real_keys_in_the_bar_and_fits_every_size(self):
+        """Owner 2026-12-18: no making per gram and no second amount row; the settlement bar takes the money and who
+        pays. Real key presses reach its field, it keeps the focus while the calculation refreshes, any amount is
+        accepted (the derived making is shown), and the bar is inside the window at 1440×900, 1280×800 and 1080×680."""
         import os
         from PySide6.QtCore import QPointF, Qt
         from PySide6.QtTest import QTest
         self.scan("B402")
-        self.wait_until(lambda: self.find("exchangePaidAmount") is not None)
-        field = self.find("exchangePaidAmount")
+        self.wait_until(lambda: self.find("exchangeAmount") is not None)
+        field = self.find("exchangeAmount")
         field.forceActiveFocus()
         for key in (Qt.Key_4, Qt.Key_1, Qt.Key_2, Qt.Key_9, Qt.Key_0):
             QTest.keyClick(self.root, key)
-        self.wait_until(lambda: self.vm.summary.get("complete"))
-        self.assertEqual((self.vm.finalAmount, self.text("exchangePaidAmount")), ("41290", "41290"))
-        self.assertTrue(self.find("exchangePaidAmount").property("activeFocus"))         # never lost while typing
-        self.assertEqual(self.vm.finalDirection, "CUSTOMER_OWES")
-        self.assertEqual(self.find("exchangePaidDirection").property("displayText"), "مدفوع من العميل")
-        self.assertIn("41,290", self.text("exchangeFinalAmount"))
-        self.vm.setFinalDirection("SHOP_OWES")                                           # the shop pays 41,290: below the floor
-        self.wait_until(lambda: self.vm.problems and "الحد الأدنى" in self.vm.problems[0])
-        self.assertEqual(self.find("exchangePaidDirection").property("displayText"), "مدفوع للعميل")
-        self.vm.setFinalDirection("CUSTOMER_OWES")
+        self.wait_until(lambda: self.vm.summary.get("finalAmount") == "41,290 ج")
+        self.assertEqual((self.vm.amount, self.text("exchangeAmount")), ("41290", "41290"))
+        self.assertTrue(self.find("exchangeAmount").property("activeFocus"))             # never lost while typing
+        self.assertEqual(self.find("exchangePayDirection").property("displayText"), "مدفوع من العميل")
+        self.assertIn("3,000", self.text("exchangeMakingReplacement"))                   # 2,998.12 derived, shown in 5s
+        self.vm.setPayDirection("SHOP_OWES")                                             # impossible: the shop pays out
+        self.wait_until(lambda: not self.vm.summary.get("complete"))
+        self.assertEqual(self.find("exchangePayDirection").property("displayText"), "مدفوع للعميل")
+        self.assertIsNotNone(self.find("exchangeAmount"))                                # the bar stays open to correct it
+        self.assertIn("لا يمكن", self.vm.settlement["remainingText"])
+        self.vm.setPayDirection("CUSTOMER_OWES")
         self.wait_until(lambda: self.vm.summary.get("complete"))
         shots = os.environ.get("MASGOLD_UI_REVIEW_DIR")
         for width, height in ((1440, 900), (1280, 800), (1080, 680)):
@@ -310,14 +311,14 @@ class ExchangePageTests(fx.ExchangeTestCase):
                 self.root.setWidth(width)
                 self.root.setHeight(height)
                 QTest.qWait(150)
-                for name in ("exchangePaidDirection", "exchangePaidAmount", "exchangeSave"):
+                for name in ("exchangePayDirection", "exchangeAmount", "exchangeSave"):
                     item = self.find(name)
                     self.assertIsNotNone(item, name)
                     origin = item.mapToScene(QPointF(0, 0))
                     corner = item.mapToScene(QPointF(item.width(), item.height()))
                     self.assertTrue(origin.x() >= 0 and corner.x() <= width and corner.y() <= height, name)
                 if shots:
-                    self.root.grabWindow().save(os.path.join(shots, f"exchange_paid_{width}x{height}.png"))
+                    self.root.grabWindow().save(os.path.join(shots, f"exchange_bar_{width}x{height}.png"))
         self.assertEqual(self.warnings, [])
 
     def test_money_fields_fit_the_largest_amount_without_shrinking_the_font(self):
@@ -327,7 +328,7 @@ class ExchangePageTests(fx.ExchangeTestCase):
         from PySide6.QtGui import QFontMetricsF
         from PySide6.QtTest import QTest
         self.scan("B402")
-        self.vm.setFinalAmount("41290")
+        self.vm.setAmount("41290")
         self.wait_until(lambda: self.vm.summary.get("complete") and bool(self.vm.settlement.get("needsMoney")))
         for width, height in ((1440, 900), (1280, 800), (1080, 680)):
             with self.subTest(size=(width, height)):

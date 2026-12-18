@@ -933,15 +933,14 @@ class ReplacementSourceTests(ExchangeTestCase):
 class SettlementBarTests(ExchangeTestCase):
     """The settlement shown with the result (ViewModel display over the service preview)."""
 
-    def model(self, replacement, amount="", account="", method="PHYSICAL_CASH", final="10965"):
-        """`final`: the paid amount typed by the cashier (owner 2026-12-18); 10,965 is what the old per-gram making 0 gave."""
+    def model(self, replacement, amount="", account="", method="PHYSICAL_CASH"):
+        """Owner 2026-12-18: no making is typed; the money entered in the bar decides (nothing entered = making 0)."""
         from app.viewmodels.exchange_viewmodel import ExchangeViewModel
         vm = ExchangeViewModel(self.session, self.service)
         vm._context = self.service.context("500")
         vm._selected = ["1"]
         vm._replacements = [dict(replacement, key="r1")]
         vm._method, vm._amount, vm._account = method, amount, account
-        vm._final = final
         vm._preview = self.service.preview(vm._draft())
         return vm
 
@@ -958,14 +957,17 @@ class SettlementBarTests(ExchangeTestCase):
                          ("على حساب العميل", "المتبقي 10,965 ج", False))
 
     def test_shop_owes_exposes_money_out(self):
-        s = self.model(self.identified("302", "8.000", "7.000"), final="13910").settlement
+        s = self.model(self.identified("302", "8.000", "7.000"), ).settlement
         self.assertEqual((s["resultLabel"], s["due"], s["moneyLabel"], s["accountLabel"]),
-                         ("للعميل", "13,910 ج", "يدفع المحل للعميل", "للعميل على حسابه"))
+                         ("للعميل", "13,915 ج", "يدفع المحل للعميل", "للعميل على حسابه"))
 
     def test_zero_shows_no_payment(self):
-        vm = self.model(self.identified("300", "10.000", "8.750", making="150"), final="0")
-        self.assertEqual(vm.settlement, {"direction": "NONE", "resultLabel": "لا يوجد فرق مالي", "due": "",
-                                         "needsMoney": False, "remainingText": "", "complete": True})
+        self.store.lines["500"][0]["making_total"] = D("0.00")            # nothing of line 1's making to refund: an even swap
+        vm = self.model(self.identified("300", "10.000", "8.750"))
+        s = vm.settlement
+        self.assertEqual((s["direction"], s["resultLabel"], s["due"], s["remainingText"], s["complete"]),
+                         ("NONE", "لا يوجد فرق مالي", "", "", True))
+        self.assertTrue(s["needsMoney"])                                  # money paid on top is simply the making
         self.assertTrue(vm.canFinalize)
 
     def test_account_selector_follows_the_method(self):
@@ -983,8 +985,8 @@ class SettlementBarTests(ExchangeTestCase):
                          ("الباقي 965 ج يُسجَّل متنازَلًا عنه", "965 ج", True))                                  # Owner 2026-11-27: the paid part is accepted
         full = self.model(self.identified("301", "12.000", "10.500"), amount="10000", account="965")
         self.assertEqual((full.settlement["remainingText"], full.canFinalize), ("التسوية مكتملة", True))
-        over = self.model(self.identified("301", "12.000", "10.500"), amount="12465")
-        self.assertEqual((over.settlement["complete"], over.canFinalize), (False, False))
+        over = self.model(self.identified("301", "12.000", "10.500"), amount="12465")          # owner 2026-12-18: any amount
+        self.assertEqual((over.settlement["complete"], over.settlement["due"], over.canFinalize), (True, "12,465 ج", True))
 
     def test_f5_and_f7_use_the_same_settlement(self):
         bars = []

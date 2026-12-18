@@ -559,34 +559,6 @@ Item {
                     WeightTotals { objectName: "exchangeReplacementTotals"
                                    visible: !!exchangePage.vm && exchangePage.vm.replacements.length > 0
                                    summary: exchangePage.totals; accent: theme.priceSell }
-
-                    // Owner 2026-12-18: no making per gram. The cashier types what is PAID and who pays;
-                    // the service derives the replacement making from it (shown below in the calculation).
-                    RowLayout {
-                        objectName: "exchangePaidRow"
-                        Layout.fillWidth: true
-                        visible: !!exchangePage.vm && exchangePage.vm.replacements.length > 0
-                        layoutDirection: Qt.RightToLeft; spacing: 8
-                        Txt { value: "الفرق المدفوع"; color: theme.textSecondary; font.bold: true
-                              font.pixelSize: theme.fontBodyStrong }
-                        Choice {
-                            objectName: "exchangePaidDirection"
-                            Layout.preferredWidth: 150
-                            enabled: exchangePage.editable
-                            model: [{ code: "CUSTOMER_OWES", text: "مدفوع من العميل" },
-                                    { code: "SHOP_OWES", text: "مدفوع للعميل" }]
-                            textRole: "text"; valueRole: "code"
-                            currentIndex: exchangePage.vm && exchangePage.vm.finalDirection === "SHOP_OWES" ? 1 : 0
-                            onActivated: exchangePage.vm.setFinalDirection(currentValue)
-                        }
-                        MoneyField { objectName: "exchangePaidAmount"
-                                enabled: exchangePage.editable
-                                text: exchangePage.vm ? exchangePage.vm.finalAmount : ""
-                                placeholderText: activeFocus || text.length ? "" : "المبلغ"
-                                validator: RegularExpressionValidator { regularExpression: /^[0-9]{0,9}([.][0-9]{0,2})?$/ }
-                                onTextEdited: exchangePage.vm.setFinalAmount(text) }
-                        Item { Layout.fillWidth: true }
-                    }
                 }
             }
 
@@ -611,15 +583,15 @@ Item {
                     Pair { objectName: "exchangeMakingRefund"; label: "مصنعية المرتجع المستردة"
                            value: exchangePage.s.makingRefund || "" }
                     Pair { objectName: "exchangeMakingReplacement"
-                           label: exchangePage.s.totalMode ? "مصنعية البديل (محسوبة من المبلغ)" : "مصنعية البديل"
+                           label: exchangePage.s.totalMode ? "مصنعية البديل (من المبلغ المدفوع)" : "مصنعية البديل"
                            value: exchangePage.s.makingReplacement || ""
                            valueColor: exchangePage.s.makingMissing ? theme.amber : theme.textPrimary }
                     Pair { objectName: "exchangeMakingDifference"; label: "فرق المصنعية"
                            value: exchangePage.s.makingDifference || ""; strong: true
                            valueColor: exchangePage.s.makingMissing ? theme.amber : theme.textPrimary }
-                    Pair { objectName: "exchangeRawAmount"; visible: !!exchangePage.s.complete && !exchangePage.s.totalMode
+                    Pair { objectName: "exchangeRawAmount"; visible: !!exchangePage.s.complete
                            label: "الإجمالي قبل التقريب"; value: exchangePage.s.rawAmount || "" }
-                    Pair { objectName: "exchangeRounding"; visible: !!exchangePage.s.complete && !exchangePage.s.totalMode
+                    Pair { objectName: "exchangeRounding"; visible: !!exchangePage.s.complete
                            label: "التقريب"; value: exchangePage.s.rounding || "" }
                 }
                 Txt { objectName: "exchangeIncomplete"; Layout.fillWidth: true; visible: value.length > 0
@@ -697,6 +669,18 @@ Item {
                 visible: !!exchangePage.st.needsMoney
                 layoutDirection: Qt.RightToLeft
                 spacing: 6
+                // Who pays: preset from gold − refund, free to change (any amount is accepted; the service
+                // refuses only an impossible one, e.g. the shop paying more than the gold value).
+                Choice {
+                    objectName: "exchangePayDirection"
+                    width: 140
+                    enabled: exchangePage.editable
+                    model: [{ code: "CUSTOMER_OWES", text: "مدفوع من العميل" },
+                            { code: "SHOP_OWES", text: "مدفوع للعميل" }]
+                    textRole: "text"; valueRole: "code"
+                    currentIndex: exchangePage.vm && exchangePage.vm.payDirection === "SHOP_OWES" ? 1 : 0
+                    onActivated: exchangePage.vm.setPayDirection(currentValue)
+                }
                 Txt { height: 40; verticalAlignment: Text.AlignVCenter
                       value: exchangePage.st.moneyLabel || ""; color: theme.textSecondary; font.bold: true }
                 Choice {

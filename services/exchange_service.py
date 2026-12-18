@@ -44,7 +44,7 @@ inventory items (ascending id) → customer → bank accounts.
 import dataclasses
 from dataclasses import dataclass, field
 from datetime import timedelta
-from decimal import ROUND_CEILING, ROUND_DOWN, ROUND_HALF_UP, Decimal, InvalidOperation
+from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal, InvalidOperation
 from services.shared_helpers import query_rows
 from services.number_text import normalize_digits
 import json
@@ -139,11 +139,10 @@ class ExchangeDraft:
     payments: tuple = field(default_factory=tuple)     # PaymentInput; direction follows the result
     account_amount: str | None = None                  # explicit customer-account part (positive)
     notes: str | None = None
-    # Owner 2026-12-18: the cashier types what is PAID (final_amount, unsigned) and who pays (final_direction:
-    # CUSTOMER_OWES / SHOP_OWES; None = follows the gold difference) instead of a making per gram. The replacement
-    # making is then DERIVED from it. total_mode=False keeps the per-gram making of ReplacementInput.
+    # Owner 2026-12-18: no making per gram. The cashier enters only the money really paid (payments + account_amount)
+    # and who pays (final_direction: CUSTOMER_OWES / SHOP_OWES; None = follows gold − refund); the replacement making
+    # is DERIVED from it. total_mode=False keeps the per-gram making of ReplacementInput.
     total_mode: bool = False
-    final_amount: str | None = None
     final_direction: str | None = None
 
 
@@ -199,7 +198,8 @@ class _Result:
     rounding_adjustment: Decimal = ZERO    # signed_amount − raw_amount (|x| < 5)
     total_mode: bool = False               # the cashier typed the paid amount; making_charge is derived from it
     total_direction: str | None = None     # who pays in total_mode (typed, or following the gold difference)
-    amount_error: str = ""                 # the typed amount is below what the gold + refund allow
+    amount_error: str = ""                 # the entered money is an impossible answer (see calculate)
+    suggested_direction: str | None = None  # who pays when nothing is entered (from gold − refund)
 
     @property
     def making_difference(self):
@@ -267,15 +267,6 @@ def _spread_making(replacements, charge):
     return tuple(out)
 
 
-def _ceil_to_egp5(value):
-    """The smallest multiple of EGP 5 that is not below `value` (signed): the nearest amount the cashier can type."""
-    return (value / Decimal(5)).to_integral_value(rounding=ROUND_CEILING) * Decimal(5)
-
-
-def _signed_text(value):
-    return f"على العميل {value:,.2f} ج" if value > 0 else f"للعميل {-value:,.2f} ج" if value < 0 else "صفر"
-
-
 def calculate(returned, replacements, *, price_set, within_window, total_mode=False, total_amount=None,
               total_direction=None):
     """The deterministic exchange result. Gold and making are independent components:
@@ -285,10 +276,13 @@ def calculate(returned, replacements, *, price_set, within_window, total_mode=Fa
              making (refunded only inside the window). Never derived from the gold delta.
     final  = raw rounded to the nearest EGP 5 (Billing's rule).
 
-    total_mode (owner 2026-12-18): the cashier types the PAID amount instead of a making. The typed amount is
-    the final amount, rounded ONCE to the nearest EGP 5 like every customer-facing amount (the screen shows
-    money in multiples of 5), and the replacement making is derived from that final amount:
-    making = ±final − (±gold) + refund, which can never be negative (the gold and the refund are the floor)."""
+    total_mode (owner 2026-12-18): no making is typed. The cashier enters only the money really paid
+    (`total_amount` = money legs + account part, `total_direction` = who pays). Nothing entered → the result is
+    gold − refund (making 0) rounded once to EGP 5. Entered money at or above gold − refund is the final amount
+    exactly and the replacement making is DERIVED from it: making = ±final − (±gold) + refund (never negative).
+    A customer paying LESS than gold − refund is accepted: the result stays gold − refund and the settlement
+    records the rest as waived (a warning, not a refusal). Only an impossible answer is refused: the shop paying
+    the customer more than gold − refund, or paying out where the customer owes."""
     returned_pure = sum((p.pure for p in returned), Decimal("0.000"))
     replacement_pure = sum((p.pure for p in replacements), Decimal("0.000"))
     pure_delta = replacement_pure - returned_pure
@@ -319,20 +313,24 @@ def calculate(returned, replacements, *, price_set, within_window, total_mode=Fa
         refund = sum((max(p.making_total, ZERO) for p in returned), ZERO).quantize(MONEY, rounding=ROUND_HALF_UP)
         eligible = refund > 0
     gold_signed = gold if delta > 0 else -gold if delta < 0 else ZERO
-    amount_error, direction, typed_signed = "", None, None
+    amount_error, direction, suggested, total_final, total_rounding = "", None, None, ZERO, ZERO
     if total_mode:
-        # The paid amount decides the total; the making is what is left after the gold and the refund.
-        direction = total_direction or (SHOP_OWES if gold_signed < 0 else CUSTOMER_OWES)
-        missing = total_amount is None
-        if not missing:
-            paid = round_to_egp5(total_amount)
-            typed_signed = ZERO if paid == 0 else paid if direction == CUSTOMER_OWES else -paid
-            floor = gold_signed - refund
-            if typed_signed < floor:
-                missing = True
-                amount_error = ("المبلغ أقل من الحد المسموح بعد قيمة الذهب واسترداد المصنعية — الحد الأدنى: "
-                                + _signed_text(_ceil_to_egp5(floor)) + ".")
-        charge = ZERO if missing else typed_signed - gold_signed + refund
+        base_raw = gold_signed - refund                                  # the result with a replacement making of 0
+        base_final = round_to_egp5(abs(base_raw)) * (1 if base_raw >= 0 else -1)
+        suggested = SHOP_OWES if base_raw < 0 else CUSTOMER_OWES
+        direction = total_direction or suggested
+        requested = None if not total_amount else total_amount if direction == CUSTOMER_OWES else -total_amount
+        missing, charge = False, ZERO
+        if requested is None or (base_raw > 0 and 0 <= requested < base_raw):
+            # Nothing entered, or the customer pays less than gold − refund (the rest is waived at settlement).
+            total_final, total_rounding = base_final, base_final - base_raw
+        elif requested >= base_raw:
+            total_final = requested                                       # the money really paid IS the final amount
+            charge = requested - gold_signed + refund
+        else:
+            missing = True
+            amount_error = (f"لا يمكن دفع أكثر من {abs(base_raw):,.2f} ج للعميل في هذا الاستبدال." if base_raw <= 0
+                            else f"على العميل دفع {base_final:,.2f} ج على الأقل؛ لا يمكن أن يدفع المحل للعميل.")
         if not missing:
             replacements = _spread_making(replacements, charge)
     else:
@@ -348,17 +346,16 @@ def calculate(returned, replacements, *, price_set, within_window, total_mode=Fa
     if missing:
         final = rounding = ZERO                           # incomplete: no final amount exists
     elif total_mode:
-        final, rounding = typed_signed, ZERO              # the typed amount (already EGP-5) IS the final amount
+        final, rounding = total_final, total_rounding
     else:
         final = round_to_egp5(abs(raw)) * (1 if raw >= 0 else -1)
         rounding = final - raw
     return _Result(tuple(returned), tuple(replacements), returned_pure, replacement_pure, pure_delta, valuation,
                    delta, basis, price_karat, price, gold, rate, charge, refund, eligible, within_window, final,
-                   missing, raw, rounding, total_mode, direction, amount_error)
+                   missing, raw, rounding, total_mode, direction, amount_error, suggested)
 
 
 MAKING_REQUIRED_TEXT = "اكتب مصنعية القطعة البديلة (ج/جرام)."
-FINAL_AMOUNT_REQUIRED_TEXT = "اكتب المبلغ المدفوع من العميل أو للعميل."
 SEARCH_LIMIT = 30
 
 
@@ -449,27 +446,30 @@ def _making_problems(result):
     """The exchange is incomplete until every replacement's making (or, in total mode, the paid amount) is typed:
     nothing can be saved."""
     if result.amount_error:
-        return [ExchangeError("AMOUNT_BELOW_MINIMUM", result.amount_error)]
+        return [ExchangeError("AMOUNT_NOT_ALLOWED", result.amount_error)]
     if not result.making_missing:
         return []
-    if result.total_mode:
-        return [ExchangeError("FINAL_AMOUNT_REQUIRED", FINAL_AMOUNT_REQUIRED_TEXT)]
     return [ExchangeError("REPLACEMENT_MAKING_REQUIRED", MAKING_REQUIRED_TEXT)]
 
 
 def _total_arguments(draft):
-    """The typed paid amount of a total_mode draft as calculate()'s keyword arguments (nothing in per-gram mode)."""
+    """calculate()'s keyword arguments for a total_mode draft (nothing in per-gram mode): the money really entered
+    (every valid money leg + the customer-account part; a malformed one is reported by the settlement) and who pays."""
     if not draft.total_mode:
         return {}
-    amount = None
-    if draft.final_amount not in (None, ""):
-        amount = _decimal(draft.final_amount, "AMOUNT_INVALID", "اكتب المبلغ بالأرقام.")
-        if amount < 0 or amount != amount.quantize(MONEY) or amount > Decimal("999999999.99"):
-            raise ExchangeError("AMOUNT_INVALID", "اكتب مبلغاً صحيحاً (صفر أو أكثر، حتى خانتين عشريتين).")
-        amount = amount.quantize(MONEY)
+    entered = ZERO
+    for text in (*(payment.amount for payment in draft.payments), draft.account_amount):
+        if text in (None, ""):
+            continue
+        try:
+            amount = _decimal(text, "PAYMENT_INVALID", "اكتب المبلغ بالأرقام.")
+        except ExchangeError:
+            continue
+        if amount > 0:
+            entered += amount
     if draft.final_direction not in (None, "", CUSTOMER_OWES, SHOP_OWES):
         raise ExchangeError("DIRECTION_INVALID", "اختر مدفوع من العميل أو مدفوع للعميل.")
-    return {"total_mode": True, "total_amount": amount, "total_direction": draft.final_direction or None}
+    return {"total_mode": True, "total_amount": entered or None, "total_direction": draft.final_direction or None}
 
 
 class ExchangeService:
@@ -792,7 +792,7 @@ class ExchangeService:
             "making_missing": result.making_missing,
             "total_mode": result.total_mode,
             # Who pays, as typed or as the gold difference suggests (None outside total mode).
-            "final_direction": result.total_direction,
+            "final_direction": result.total_direction, "suggested_direction": result.suggested_direction,
             "amount_error": result.amount_error,
             "making_refund": _money(result.making_refund),
             "making_refund_applies": result.refund_eligible,

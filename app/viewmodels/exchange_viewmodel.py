@@ -1,11 +1,12 @@
 """استبدال (Exchange V1): the workspace opened from an invoice in سجل الفواتير.
 
-QML only forwards selections (returned lines, scanned replacements, the typed paid amount and who
-pays, the money legs); every number shown comes from ExchangeService.preview() and is formatted here.
-Nothing is calculated in QML or in this ViewModel. The read-only exchange detail uses the same object.
+QML only forwards selections (returned lines, scanned replacements, the money legs and who pays);
+every number shown comes from ExchangeService.preview() and is formatted here. Nothing is calculated
+in QML or in this ViewModel. The read-only exchange detail uses the same object.
 
-Owner 2026-12-18: the cashier no longer types a making per gram; he types what is PAID (من العميل /
-للعميل) and the service derives the replacement making from it (ExchangeDraft.total_mode)."""
+Owner 2026-12-18: the cashier no longer types a making per gram; he enters only the money really paid
+(من العميل / للعميل) in the settlement bar and the service derives the replacement making from it
+(ExchangeDraft.total_mode). Any amount is accepted; a shortfall is shown as a warning (waived)."""
 from decimal import Decimal
 
 from PySide6.QtCore import QObject, Property, QTimer, Signal, Slot
@@ -58,7 +59,7 @@ class ExchangeViewModel(QObject):
     def _reset(self):
         self._mode, self._context, self._selected, self._replacements = "", {}, [], []
         self._method, self._amount, self._bank, self._account = "PHYSICAL_CASH", "", "", ""
-        self._final, self._final_dir = "", ""      # the typed paid amount; who pays ("" = follows the gold difference)
+        self._pay_dir = ""                         # who pays: "" = follows gold − refund (the service's suggestion)
         self._economics = 0                # bumped by every economic change; stale previews are dropped
         self._notes, self._preview, self._result = "", {}, {}
         self._error, self._scan_error, self._ack = "", "", False
@@ -297,20 +298,11 @@ class ExchangeViewModel(QObject):
                 return
 
     @Slot(str)
-    def setFinalAmount(self, text):
-        """The paid amount typed by the cashier (unsigned). It decides the exchange total, so the money settled
-        against the previous total is discarded; the last calculation stays on screen until the new one arrives
-        (Save is off while it is computed), so the field the cashier is typing in never disappears."""
-        text = (text or "").strip()
-        if text != self._final:
-            self._final = text
-            self._economics_changed(keep_final=True)
-
-    @Slot(str)
-    def setFinalDirection(self, code):
-        if code in ("CUSTOMER_OWES", "SHOP_OWES") and code != self.finalDirection:
-            self._final_dir = code
-            self._economics_changed(keep_final=True)
+    def setPayDirection(self, code):
+        """Who pays (مدفوع من العميل / مدفوع للعميل); the money entered stays, the result is recalculated."""
+        if code in ("CUSTOMER_OWES", "SHOP_OWES") and code != self.payDirection:
+            self._pay_dir = code
+            self._changed_input()
 
     @Slot(str)
     def setMethod(self, code):
@@ -351,17 +343,13 @@ class ExchangeViewModel(QObject):
         self._ack = bool(value)
         self.changed.emit()
 
-    def _economics_changed(self, keep_final=False):
+    def _economics_changed(self):
         """The ONE recalculation path for anything that changes what the exchange is worth (returned
-        selection, replacement added / removed, the typed paid amount). The money entered against the old
-        result is discarded at once — a previous total can never be settled. A changed selection also
-        discards the old result and the typed paid amount (it was typed for other pieces); typing the
-        paid amount itself keeps them (keep_final) and only waits for the new calculation."""
+        selection, replacement added / removed). The old result and the money entered
+        against it are discarded at once — a previous total can never survive or be settled."""
         self._economics += 1
-        self._amount, self._account = "", ""
-        if not keep_final:
-            self._preview = {}
-            self._final, self._final_dir = "", ""
+        self._preview = {}
+        self._amount, self._account, self._pay_dir = "", "", ""
         self._changed_input()
 
     def _changed_input(self):
@@ -384,7 +372,7 @@ class ExchangeViewModel(QObject):
             source_invoice_id=self._context["invoice_id"], returned_line_ids=tuple(self._selected),
             replacements=tuple(self._replacement_input(r, ReplacementInput) for r in self._replacements),
             payments=payments, account_amount=self._account or None, notes=self._notes.strip() or None,
-            total_mode=True, final_amount=self._final or None, final_direction=self._final_dir or None)
+            total_mode=True, final_direction=self._pay_dir or None)
 
     @staticmethod
     def _replacement_input(r, ReplacementInput):
@@ -565,14 +553,9 @@ class ExchangeViewModel(QObject):
         return self._account
 
     @Property(str, notify=changed)
-    def finalAmount(self):
-        """The paid amount typed by the cashier (what the field shows)."""
-        return self._final
-
-    @Property(str, notify=changed)
-    def finalDirection(self):
-        """Who pays: the cashier's choice, else the one the service derived from the gold difference."""
-        return self._final_dir or self._preview.get("final_direction") or "CUSTOMER_OWES"
+    def payDirection(self):
+        """Who pays: the cashier's choice, else the one the service suggests from gold − refund."""
+        return self._pay_dir or self._preview.get("suggested_direction") or "CUSTOMER_OWES"
 
     @Property("QVariantMap", notify=changed)
     def summary(self):
@@ -616,7 +599,9 @@ class ExchangeViewModel(QObject):
             "moneyDirectionText": ("يستلم المحل" if p["money_direction"] == "IN"
                                    else "يدفع المحل" if p["money_direction"] == "OUT" else ""),
             "pendingText": p["returned_pending_text"],
-            "reviewText": "المصنعية خارج نطاق الفئة — ستُرسل لمراجعة المدير" if p["making_review_required"] else "",
+            # The derived making only exists once money is entered; before that it is 0 and a review would be noise.
+            "reviewText": "المصنعية خارج نطاق الفئة — ستُرسل لمراجعة المدير"
+                          if p["making_review_required"] and (self._amount or self._account) else "",
             "priceWarning": "، ".join(p.get("price_warnings") or []),
             "needsAck": bool(p.get("requires_price_acknowledgement")),
         }
@@ -626,12 +611,24 @@ class ExchangeViewModel(QObject):
         """The settlement bar: the service's result (who owes whom, how much) and what the employee has
         entered so far. Display only — the service checks money + account == the result exactly."""
         p = self._preview
-        if not p or not p.get("complete"):
-            return {}                        # incomplete: there is no amount to settle
+        if not p:
+            return {}
+        if not p.get("complete"):
+            if not p.get("amount_error"):
+                return {}                    # incomplete: there is no amount to settle
+            # An impossible answer: the money fields stay open so the cashier can change the amount / who pays.
+            owes = self.payDirection == "CUSTOMER_OWES"
+            return {"direction": "", "resultLabel": "", "due": "", "needsMoney": not self._result,
+                    "moneyLabel": "يستلم المحل" if owes else "يدفع المحل للعميل",
+                    "accountLabel": "على حساب العميل" if owes else "للعميل على حسابه",
+                    "remainingText": p["amount_error"], "waived": "", "complete": False}
         direction = p["direction"]
         if direction == "NONE":
-            return {"direction": "NONE", "resultLabel": "لا يوجد فرق مالي", "due": "", "needsMoney": False,
-                    "remainingText": "", "complete": True}
+            owes = self.payDirection == "CUSTOMER_OWES"
+            return {"direction": "NONE", "resultLabel": "لا يوجد فرق مالي", "due": "", "needsMoney": not self._result,
+                    "moneyLabel": "يستلم المحل" if owes else "يدفع المحل للعميل",
+                    "accountLabel": "على حساب العميل" if owes else "للعميل على حسابه",
+                    "remainingText": "", "waived": "", "complete": True}
         due = Decimal(p["amount"])
         entered = sum((self._decimal_or_zero(v) for v in (self._amount, self._account)), Decimal("0.00"))
         remaining = due - entered
