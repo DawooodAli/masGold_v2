@@ -269,16 +269,13 @@ class CorrectionRepository(BaseRepository):
             f"WHERE case_type = 'UNIDENTIFIED_SALE' AND {column} = %s FOR UPDATE", (_id(value),)))
 
     def lock_old_gold_balance(self, karat_id):
-        """AVAILABLE grams (032: COUNTED minus HELD Exchange holds), both locked."""
+        """AVAILABLE grams (COUNTED, locked; returned weight is available at once, 2026-12-18)."""
         from repositories.invoice_repository import lock_available_old_gold
         return lock_available_old_gold(self, karat_id)
 
     def held_old_gold(self, karat_id):
-        """Grams HELD for a manager decision (032); a plain read — callers lock the holds first."""
-        row = self._fetch_one(
-            "SELECT COALESCE(SUM(weight_grams), 0) AS held FROM old_gold_holds "
-            "WHERE karat_id = %s AND hold_status = 'HELD'", (int(karat_id),))
-        return Decimal(str(row["held"])) if row else Decimal("0.000")
+        """Grams RESERVED by a manager decision: always 0 since 2026-12-18."""
+        return Decimal("0.000")
 
     def db_now(self):
         return self._fetch_one("SELECT NOW() AS now")["now"].replace(microsecond=0)

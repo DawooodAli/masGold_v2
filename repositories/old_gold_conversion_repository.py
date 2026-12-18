@@ -197,13 +197,13 @@ class OldGoldConversionRepository:
                     k.id AS karat_id,
                     k.karat_value,
                     k.name AS karat_name,
-                    -- AVAILABLE (032): the weight HELD for a manager decision is not consumable.
+                    -- AVAILABLE == physical: returned Exchange / Return weight is available at once (owner 2026-12-18).
                     COALESCE(
                         SUM(og.weight_delta_grams),
                         0
-                    ) - (SELECT COALESCE(SUM(h.weight_grams), 0) FROM old_gold_holds h WHERE h.karat_id = k.id AND h.hold_status = 'HELD') AS balance_grams,
+                    ) AS balance_grams,
                     COALESCE(SUM(og.weight_delta_grams), 0) AS physical_grams,
-                    (SELECT COALESCE(SUM(h.weight_grams), 0) FROM old_gold_holds h WHERE h.karat_id = k.id AND h.hold_status = 'HELD') AS held_grams
+                    0 AS held_grams
 
                 FROM karats k
 
@@ -234,18 +234,8 @@ class OldGoldConversionRepository:
             cursor.close()
 
     def held_old_gold(self, karat_id):
-        """Grams HELD for a manager decision (032); a plain read after lock_old_gold_balance."""
-        cursor = self.connection.cursor(dictionary=True)
-        try:
-            cursor.execute(
-                "SELECT COALESCE(SUM(weight_grams), 0) AS held FROM old_gold_holds "
-                "WHERE karat_id = %s AND hold_status = 'HELD'",
-                (int(karat_id),),
-            )
-            row = cursor.fetchone()
-            return Decimal(str(row["held"])) if row else Decimal("0.000")
-        finally:
-            cursor.close()
+        """Grams RESERVED by a manager decision: always 0 since 2026-12-18."""
+        return Decimal("0.000")
 
     def lock_old_gold_balance(self, karat_id):
         """
@@ -272,16 +262,7 @@ class OldGoldConversionRepository:
                 """,
                 (int(karat_id),),
             )
-            rows = cursor.fetchall()
-            cursor.execute(
-                "SELECT weight_grams FROM old_gold_holds "
-                "WHERE karat_id = %s AND hold_status = 'HELD' FOR UPDATE",
-                (int(karat_id),),
-            )
-            held = sum(Decimal(str(row["weight_grams"])) for row in cursor.fetchall())
-            if held:
-                rows = list(rows) + [{"id": None, "weight_delta_grams": -held}]
-            return rows
+            return cursor.fetchall()
 
         finally:
             cursor.close()

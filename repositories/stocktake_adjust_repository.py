@@ -116,7 +116,7 @@ class StocktakeAdjustRepository(BaseRepository):
         return self._fetch_all(
             """
             SELECT k.id AS karat_id, k.karat_value, k.name AS karat_name, COALESCE(SUM(og.weight_delta_grams), 0) AS physical_grams,
-                   (SELECT COALESCE(SUM(h.weight_grams), 0) FROM old_gold_holds h WHERE h.karat_id = k.id AND h.hold_status = 'HELD') AS held_grams
+                   0 AS held_grams
             FROM karats k LEFT JOIN old_gold_movements og ON og.karat_id = k.id AND og.weight_delta_grams IS NOT NULL AND og.balance_effect = 'COUNTED'
             WHERE k.is_active = TRUE GROUP BY k.id, k.karat_value, k.name, k.sort_order ORDER BY k.sort_order, k.karat_value
             """)
@@ -127,9 +127,8 @@ class StocktakeAdjustRepository(BaseRepository):
     def lock_scrap_ledger(self, karat_id):
         """Locks the karat's COUNTED Scrap ledger and held rows (the lock every Scrap consumer takes) and returns (physical, held) grams."""
         rows = self._fetch_all("SELECT weight_delta_grams FROM old_gold_movements WHERE karat_id = %s AND weight_delta_grams IS NOT NULL AND balance_effect = 'COUNTED' FOR UPDATE", (int(karat_id),))
-        held = self._fetch_all("SELECT weight_grams FROM old_gold_holds WHERE karat_id = %s AND hold_status = 'HELD' FOR UPDATE", (int(karat_id),))
         from decimal import Decimal
-        return (sum((Decimal(str(r["weight_delta_grams"])) for r in rows), Decimal("0.000")), sum((Decimal(str(r["weight_grams"])) for r in held), Decimal("0.000")))
+        return (sum((Decimal(str(r["weight_delta_grams"])) for r in rows), Decimal("0.000")), Decimal("0.000"))      # nothing is reserved (2026-12-18)
 
     def insert_scrap_out_for_restock(self, *, item, karat_id, notes, user_id):
         """COUNTED MANUFACTURE_OUT (negative): the grams of a piece bought back as Scrap leave the Scrap when the SAME piece goes back into the stock."""

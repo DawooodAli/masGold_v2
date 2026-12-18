@@ -32,7 +32,7 @@ class ScrapHoldTestCase(ix.InspectionTestCase):
         return hold
 
     def available(self, karat_id=1):
-        return self.store.old_gold[karat_id] - self.store.held(karat_id)
+        return self.store.old_gold[karat_id]                      # returned weight is available at once (owner 2026-12-18)
 
     def scrap_codes(self):
         return [m["code"] for m in self.store.old_gold_movements]
@@ -55,11 +55,11 @@ class DirectScrapPostingTests(ScrapHoldTestCase):
         self.assertEqual((movement["code"], movement["karat_id"], movement["delta"], movement["item"],
                           movement["invoice"], movement["reference"]),
                          ("EXCHANGE_RETURN_SCRAP_IN", 1, D("10.000"), "200", "500", ("INVOICE_LIFECYCLE", "1")))
-        # Held: the weight is in Scrap but not consumable; exactly one review and one hold, linked.
+        # The weight is available Scrap at once (owner 2026-12-18); exactly one review and one hold, linked.
         hold = self.hold()
         self.assertEqual((hold["review"], hold["line"], hold["item"], hold["karat_id"], hold["weight"], hold["in"],
                           hold["status"]), ("901", "1", "200", 1, D("10.000"), "1", "HELD"))
-        self.assertEqual(self.available(), self.physical_before)
+        self.assertEqual(self.available(), self.physical_before + D("10.000"))
         self.assertEqual([r["status"] for r in self.store.inspections], ["OPEN"])
         self.assertEqual(self.store.events[0]["details"]["scrap_hold_ids"], ["1"])
 
@@ -92,13 +92,13 @@ class DirectScrapPostingTests(ScrapHoldTestCase):
 class ReturnFromScrapTests(ScrapHoldTestCase):
     def test_same_item_returns_and_the_exact_weight_leaves_scrap(self):
         review_id = self.exchange()
-        available = self.available()
+        available = self.available()                                                # already includes the returned 10.000 g
         result = self.reviews.return_to_stock(review_id)
         item = self.store.items["200"]
         self.assertEqual((item["inventory_status"], item["barcode_value"], item["weight_grams"]),
                          ("IN_STOCK", "B200", D("10.000")))
         self.assertEqual(self.store.old_gold[1], self.physical_before)              # +10 then −10
-        self.assertEqual(self.available(), available)                              # available untouched
+        self.assertEqual(self.available(), available - D("10.000"))                # "return to stock" takes the weight out again
         self.assertEqual(self.scrap_codes(), ["EXCHANGE_RETURN_SCRAP_IN", "EXCHANGE_RETURN_TO_STOCK_OUT"])
         self.assertEqual(self.store.old_gold_movements[-1]["delta"], D("-10.000"))
         self.assertEqual(self.store.inventory_movements[-1],
@@ -189,11 +189,11 @@ class ExactlyOnceTests(ScrapHoldTestCase):
             self.assertEqual(self.store.tables(), before)
 
 
-# ----------------------------------------------------------------------------- 32. held Scrap is not consumable
+# ----------------------------------------------------------------------------- 32. returned weight is available at once
 class HeldScrapIsNotConsumableTests(ScrapHoldTestCase):
-    def test_physical_10_held_5_means_available_5(self):
-        """Physical 10.000 g 21K of which 5.000 g HELD (an Exchange piece): the displayed physical balance stays
-        10.000, every consumer sees 5.000, and taking more than 5.000 is refused."""
+    def test_physical_10_with_a_returned_piece_means_available_10(self):
+        """Owner 2026-12-18: the returned piece's weight raises the AVAILABLE Scrap at once; the manager's decision
+        (return it to stock = it leaves Scrap, or keep it = no movement) no longer reserves anything."""
         self.store.old_gold[1] = D("5.000")
         next(l for l in self.store.lines["500"] if l["line_id"] == "6")["making_total"] = D("500.00")
         draft = ExchangeDraft("500", ("6",), (ex.ReplacementInput("306", "0"),))   # returns item 202, 21K 5.000 g
@@ -201,13 +201,13 @@ class HeldScrapIsNotConsumableTests(ScrapHoldTestCase):
         self.finalize(ExchangeDraft("500", ("6",), (ex.ReplacementInput("306", "0"),),
                                     (ex.cash(amount),) if amount != "0.00" else ()))
         self.assertEqual((self.store.old_gold[1], self.store.held(1), self.available()),
-                         (D("10.000"), D("5.000"), D("5.000")))
+                         (D("10.000"), D("5.000"), D("10.000")))
         balances = {r["karat_id"]: r["balance_grams"] for r in ex.InvoiceRepo(ex.Connection(self.store)).old_gold_balances()}
-        self.assertEqual(balances[1], D("5.000"))
+        self.assertEqual(balances[1], D("10.000"))                                    # available at once, not 5.000
         too_much = ExchangeDraft("501", ("7",), (ex.from_old_gold("5.001"),))
         self.assertNotIn("OLD_GOLD_STOCK_INSUFFICIENT",
                          [p["code"] for p in self.service.preview(too_much)["blocking_problems"]])      # owner 2026-11-03: Scrap may go negative
-        # After تثبيت في الكسر the same 5.000 g are ordinary Scrap: 10.000 available.
+        # تثبيت في الكسر changes nothing in the number: the same 10.000 g stay available.
         self.reviews.convert_to_old_gold(self.store.inspections[0]["review_id"])
         self.assertEqual(self.available(), D("10.000"))
 
@@ -246,6 +246,15 @@ class ReversalByHoldStateTests(cx.CorrectionTestCase):
         self.store.old_gold[0] = (1, D("0.000"), "OPENING_BALANCE")           # only the held piece in 21K Scrap
         self.service.reverse("EXCHANGE", "900", "خطأ")
         self.assertEqual(self.store.holds[0]["status"], "REVERSED")
+
+    def test_a_held_piece_whose_weight_was_consumed_meanwhile_blocks_the_reversal(self):
+        """Owner 2026-12-18: the held weight is available Scrap, so it may have been used; the reversal then refuses."""
+        self.held("HELD")
+        self.store.old_gold[0] = (1, D("0.000"), "OPENING_BALANCE")
+        self.store.old_gold.append((1, D("-5.000"), "MANUFACTURE_OUT"))
+        error = self.assertRefused("OLD_GOLD_DEPENDENCY_EXISTS", lambda: self.service.reverse("EXCHANGE", "900", "خطأ"))
+        self.assertIn("استهلاكه", str(error))
+        self.assertEqual(self.store.holds[0]["status"], "HELD")
 
     def test_committed_piece_blocks_the_reversal(self):
         self.held("COMMITTED", review_status="RESOLVED")

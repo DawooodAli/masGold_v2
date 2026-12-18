@@ -47,19 +47,16 @@ _HISTORY_LINES_JSON = (
 
 
 def lock_available_old_gold(repository, karat_id):
-    """AVAILABLE Scrap of one karat, locked (032): the COUNTED ledger rows and the HELD Exchange holds are
-    both locked FOR UPDATE, so neither a consumer nor a manager decision can race this answer."""
+    """AVAILABLE Scrap of one karat, locked: the COUNTED ledger rows, FOR UPDATE. Since the owner's 2026-12-18 rule the weight
+    of a returned Exchange / Return piece is available at once (its manager decision, 032 holds, no longer reserves it), so
+    available == physical."""
     rows = repository._fetch_all(
         """
         SELECT weight_delta_grams FROM old_gold_movements
         WHERE karat_id = %s AND weight_delta_grams IS NOT NULL AND balance_effect = 'COUNTED'
         FOR UPDATE
         """, (int(karat_id),))
-    held = repository._fetch_all(
-        "SELECT weight_grams FROM old_gold_holds WHERE karat_id = %s AND hold_status = 'HELD' FOR UPDATE",
-        (int(karat_id),))
-    return (sum((Decimal(str(row["weight_delta_grams"])) for row in rows), Decimal("0.000"))
-            - sum((Decimal(str(row["weight_grams"])) for row in held), Decimal("0.000")))
+    return sum((Decimal(str(row["weight_delta_grams"])) for row in rows), Decimal("0.000"))
 
 class InvoiceNumberExhausted(RuntimeError):
     """All 99 invoice numbers of a business day are used."""
@@ -332,15 +329,14 @@ class InvoiceRepository(BaseRepository):
     # ------------------------------------------------------------ old-gold stock (weight ledger)
 
     def old_gold_balances(self):
-        """AVAILABLE Scrap per karat (032): COUNTED grams (legacy REFERENCE_ONLY history excluded) minus the
-        Exchange-returned weight still HELD for the manager's decision. What F7 may consume."""
+        """AVAILABLE Scrap per karat: COUNTED grams (legacy REFERENCE_ONLY history excluded). Returned Exchange / Return weight
+        is available at once (owner 2026-12-18); held_grams is always 0 (nothing is reserved). What F7 may consume."""
         return self._fetch_all(
             """
             SELECT k.id AS karat_id, k.karat_value,
-                   COALESCE(SUM(og.weight_delta_grams), 0)
-                   - (SELECT COALESCE(SUM(h.weight_grams), 0) FROM old_gold_holds h WHERE h.karat_id = k.id AND h.hold_status = 'HELD') AS balance_grams,
+                   COALESCE(SUM(og.weight_delta_grams), 0) AS balance_grams,
                    COALESCE(SUM(og.weight_delta_grams), 0) AS physical_grams,
-                   (SELECT COALESCE(SUM(h.weight_grams), 0) FROM old_gold_holds h WHERE h.karat_id = k.id AND h.hold_status = 'HELD') AS held_grams
+                   0 AS held_grams
             FROM karats k
             LEFT JOIN old_gold_movements og
                 ON og.karat_id = k.id AND og.weight_delta_grams IS NOT NULL AND og.balance_effect = 'COUNTED'
@@ -355,11 +351,8 @@ class InvoiceRepository(BaseRepository):
         return lock_available_old_gold(self, karat_id)
 
     def held_old_gold(self, karat_id):
-        """Grams HELD for a manager decision (032); a plain read — callers lock the holds first."""
-        row = self._fetch_one(
-            "SELECT COALESCE(SUM(weight_grams), 0) AS held FROM old_gold_holds "
-            "WHERE karat_id = %s AND hold_status = 'HELD'", (int(karat_id),))
-        return Decimal(str(row["held"])) if row else Decimal("0.000")
+        """Grams RESERVED by a manager decision: always 0 since 2026-12-18 (returned weight is available at once)."""
+        return Decimal("0.000")
 
     # ------------------------------------------------------------ rafayea (clasp) stock, migration 098 / 099
     def clasp_balance(self, karat_id, *, lock=False):

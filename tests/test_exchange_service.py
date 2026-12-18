@@ -198,15 +198,15 @@ class InvoiceRepo:
         return {"item_types": list(self.store.item_types.values()), "factories": list(self.store.factories.values())}
 
     def old_gold_balances(self):
-        """AVAILABLE grams (032): physical minus the weight HELD for a manager decision."""
-        return [{"karat_id": k, "karat_value": KARATS[k], "balance_grams": v - self.store.held(k),
-                 "physical_grams": v, "held_grams": self.store.held(k)} for k, v in self.store.old_gold.items()]
+        """AVAILABLE grams: physical. Returned weight is available at once (owner 2026-12-18); nothing is reserved."""
+        return [{"karat_id": k, "karat_value": KARATS[k], "balance_grams": v,
+                 "physical_grams": v, "held_grams": D("0.000")} for k, v in self.store.old_gold.items()]
 
     def lock_old_gold_balance(self, karat_id):
-        return self.store.old_gold[int(karat_id)] - self.store.held(karat_id)
+        return self.store.old_gold[int(karat_id)]
 
     def held_old_gold(self, karat_id):
-        return self.store.held(karat_id)
+        return D("0.000")
 
     def insert_event(self, **kwargs):
         self.store.events.append(kwargs)

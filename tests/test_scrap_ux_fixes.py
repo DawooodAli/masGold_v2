@@ -48,10 +48,10 @@ class HeldScrapMessageTests(ex.ExchangeTestCase):
     def test_exchange_f7_list_shows_physical_held_available(self):
         self.hold("5.000", "5.000")
         stock = {k["karat"]: k for k in self.service.context("501")["old_gold_stock"]}[21]
-        self.assertEqual((stock["grams"], stock["physical"], stock["held"]), ("0.000", "5.000", "5.000"))
+        # Owner 2026-12-18: the weight of a returned piece is available at once; nothing is shown as reserved.
+        self.assertEqual((stock["grams"], stock["physical"], stock["held"]), ("5.000", "5.000", "0"))
         from app.viewmodels.exchange_viewmodel import _scrap_breakdown
-        self.assertEqual(_scrap_breakdown(stock), "الرصيد الفعلي: 5.000 جرام  •  المحجوز لمراجعة المدير: 5.000 جرام"
-                                                  "  •  المتاح للاستخدام: 0.000 جرام")
+        self.assertEqual(_scrap_breakdown(stock), "")
 
     def test_billing_f7_stock_carries_the_breakdown(self):
         from PySide6.QtGui import QGuiApplication

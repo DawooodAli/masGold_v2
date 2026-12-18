@@ -23,7 +23,7 @@ class MigrationContractTests(unittest.TestCase):
         self.assertIn("MIGRATION_115_REFUSED_missing_114", self.forward)
         self.assertRegex(self.forward, r"INSERT INTO schema_migrations\(version,name\) VALUES \(115,")
         self.assertLessEqual(len(re.search(r"VALUES \(115,'([^']*)'", self.forward).group(1)), 150)
-        self.assertEqual(len({f.name: f for f in load_chain(require_committed=False)}), 115)
+        self.assertEqual(len({f.name: f for f in load_chain(require_committed=False)}), 116)
 
     def test_the_chain_columns_and_the_one_use_key_are_added_guarded(self):
         for needle in ("source_lifecycle_line_id BIGINT UNSIGNED NULL", "exchange_depth TINYINT UNSIGNED NOT NULL DEFAULT 0",

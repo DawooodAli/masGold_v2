@@ -350,9 +350,9 @@ class OldGoldCountedBalanceTests(unittest.TestCase):
         self.assertEqual(sorted(Decimal(str(r["weight_delta_grams"])) for r in rows),
                          [Decimal("-10.5"), Decimal("100")])
 
-    def test_held_exchange_scrap_is_not_available_to_any_consumer(self):
-        """032 pin: physical 10.000 g with 5.000 g HELD for a manager decision → available 5.000 g everywhere a
-        consumer reads it (conversion list + lock, Billing / Exchange F7 list + lock, corrections)."""
+    def test_returned_exchange_scrap_is_available_to_every_consumer_at_once(self):
+        """Owner 2026-12-18: physical 10.000 g with 5.000 g waiting for a manager decision (a hold) → available 10.000 g
+        everywhere a consumer reads it (conversion list + lock, Billing / Exchange F7 list + lock, corrections)."""
         from repositories.correction_repository import CorrectionRepository
         from repositories.invoice_repository import InvoiceRepository
         db = self.connection.db
@@ -364,13 +364,13 @@ class OldGoldCountedBalanceTests(unittest.TestCase):
         """)
         conversion = OldGoldConversionRepository(self.connection)
         self.assertEqual({r["karat_id"]: Decimal(str(r["balance_grams"])) for r in conversion.get_old_gold_balances()}[1],
-                         Decimal("5"))
+                         Decimal("10"))
         self.assertEqual(sum(Decimal(str(r["weight_delta_grams"])) for r in conversion.lock_old_gold_balance(1)),
-                         Decimal("5"))
+                         Decimal("10"))
         for repository in (InvoiceRepository(self.connection), CorrectionRepository(self.connection)):
-            self.assertEqual(repository.lock_old_gold_balance(1), Decimal("5"))
+            self.assertEqual(repository.lock_old_gold_balance(1), Decimal("10"))
         self.assertEqual({r["karat_id"]: Decimal(str(r["balance_grams"]))
-                          for r in InvoiceRepository(self.connection).old_gold_balances()}[1], Decimal("5"))
+                          for r in InvoiceRepository(self.connection).old_gold_balances()}[1], Decimal("10"))
 
     def test_both_queries_filter_counted(self):
         source = Path("repositories/old_gold_conversion_repository.py").read_text(encoding="utf-8")

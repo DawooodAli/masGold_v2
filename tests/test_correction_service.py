@@ -260,9 +260,7 @@ class Repo:
                                        "matched_inventory_item_id": c.get("matched_item")}
 
     def lock_old_gold_balance(self, karat_id):
-        return self.store.old_gold_balance(karat_id) - sum(
-            (h["weight"] for h in getattr(self.store, "holds", []) if h["karat_id"] == int(karat_id)
-             and h["status"] == "HELD"), D("0.000"))
+        return self.store.old_gold_balance(karat_id)          # returned weight is available at once (2026-12-18): nothing is reserved
 
     def hold_for(self, *, lifecycle_line_id=None, return_line_id=None):
         key, value = ("line", lifecycle_line_id) if lifecycle_line_id else ("return_line", return_line_id)

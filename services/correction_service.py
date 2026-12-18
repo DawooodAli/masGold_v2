@@ -830,8 +830,17 @@ class CorrectionService:
         for karat_id, karat, grams, _ in plan.old_gold:
             if grams < 0:
                 removals[karat_id] = (karat, removals.get(karat_id, (karat, ZERO_GRAMS))[1] - grams)
+        # A returned piece still waiting for the manager (hold) leaves Scrap with the reversal; its weight is available
+        # Scrap meanwhile (owner 2026-12-18), so it may already have been consumed.
+        held_karats = set()
+        for _, karat_id, karat, grams, _, _ in plan.holds:
+            held_karats.add(karat_id)
+            removals[karat_id] = (karat, removals.get(karat_id, (karat, ZERO_GRAMS))[1] + Decimal(str(grams)))
         for karat_id, (karat, grams) in sorted(removals.items()):
             available = corrections.lock_old_gold_balance(karat_id)
+            if karat_id in held_karats:
+                # The same reversal puts back the weight it took from Scrap (F7): count it against the piece leaving.
+                available += sum((g for k, _, g, _ in plan.old_gold if k == karat_id and g > 0), ZERO_GRAMS)
             if grams > available:
                 held = held_grams(corrections, karat_id)
                 plan.blockers.append(("OLD_GOLD_DEPENDENCY_EXISTS",
