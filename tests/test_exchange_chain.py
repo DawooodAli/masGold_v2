@@ -192,6 +192,7 @@ class ChainPageTests(_PageBase):
 for _name in dir(_PageBase):
     if _name.startswith("test_"):
         setattr(ChainPageTests, _name, None)                  # only the chain test runs here; the base tests run in their own module
+del _PageBase                                                 # so the loader does not collect the base class from this module
 
 
 class RepositorySqlTests(unittest.TestCase):

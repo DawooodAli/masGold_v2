@@ -162,11 +162,13 @@ class ViewModelStateTests(fx.ExchangeTestCase):
                          (True, "6,980 ج للعميل", "1,100 ج", "0 ج", "8,080 ج", True, ""))
         self.assertEqual(self.vm.payDirection, "SHOP_OWES")                 # 403 gives the customer less gold
         self.assertFalse(self.vm.canFinalize)                               # something must still be settled
-        self.vm._amount = "9000"                                            # more than the shop may pay: refused, bar stays open
+        self.vm._amount = "9000"                                            # more than gold − refund: ACCEPTED, reviewed by the manager
         self.vm._on_preview((self.vm._economics, self.service.preview(self.vm._draft())), "")
         self.assertEqual((self.vm.summary["complete"], self.vm.settlement["needsMoney"], self.vm.canFinalize),
-                         (False, True, False))
-        self.assertIn("8,079.00", self.vm.settlement["remainingText"])
+                         (True, True, True))
+        self.assertEqual(self.vm.summary["finalAmount"], "9,000 ج")
+        self.assertIn("920", self.vm.summary["excessPaid"])
+        self.assertIn("مراجعة المدير", self.vm.summary["reviewText"])
 
     def test_identity_is_visible_on_both_sides(self):
         self.add("401")
@@ -298,11 +300,12 @@ class ExchangePageTests(fx.ExchangeTestCase):
         self.assertTrue(self.find("exchangeAmount").property("activeFocus"))             # never lost while typing
         self.assertEqual(self.find("exchangePayDirection").property("displayText"), "مدفوع من العميل")
         self.assertIn("3,000", self.text("exchangeMakingReplacement"))                   # 2,998.12 derived, shown in 5s
-        self.vm.setPayDirection("SHOP_OWES")                                             # impossible: the shop pays out
-        self.wait_until(lambda: not self.vm.summary.get("complete"))
+        self.vm.setPayDirection("SHOP_OWES")                                             # odd, but accepted: the excess goes to the manager
+        self.wait_until(lambda: bool(self.vm.summary.get("excessPaid")))
         self.assertEqual(self.find("exchangePayDirection").property("displayText"), "مدفوع للعميل")
-        self.assertIsNotNone(self.find("exchangeAmount"))                                # the bar stays open to correct it
-        self.assertIn("لا يمكن", self.vm.settlement["remainingText"])
+        self.assertTrue(self.vm.summary["complete"])
+        self.assertIn("مراجعة المدير", self.text("exchangeReview"))
+        self.assertIsNotNone(self.find("exchangeExcessPaid"))
         self.vm.setPayDirection("CUSTOMER_OWES")
         self.wait_until(lambda: self.vm.summary.get("complete"))
         shots = os.environ.get("MASGOLD_UI_REVIEW_DIR")

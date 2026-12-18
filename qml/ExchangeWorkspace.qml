@@ -585,6 +585,9 @@ Item {
                            strong: true }
                     Pair { objectName: "exchangeMakingRefund"; label: "مصنعية المرتجع المستردة"
                            value: exchangePage.s.makingRefund || "" }
+                    Pair { objectName: "exchangeExcessPaid"; visible: !!exchangePage.s.excessPaid
+                           label: "مبلغ إضافي مدفوع للعميل (لمراجعة المدير)"; value: exchangePage.s.excessPaid || ""
+                           valueColor: theme.amber }
                     Pair { objectName: "exchangeMakingReplacement"
                            label: exchangePage.s.totalMode ? "مصنعية البديل (من المبلغ المدفوع)" : "مصنعية البديل"
                            value: exchangePage.s.makingReplacement || ""

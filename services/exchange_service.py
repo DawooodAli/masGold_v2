@@ -92,6 +92,7 @@ ALREADY_RETURNED_TEXT = "تم رد هذه القطعة (مرتجع)."
 # Exchange chaining (migration 115): a replacement piece can be exchanged again, at most 3 exchanges per original piece.
 MAX_EXCHANGES_PER_PIECE = 3
 CHAIN_PREFIX = "x"                                  # a chain piece's id in the draft: "x" + its lifecycle line id
+EXCESS_TEXT = "المبلغ المدفوع للعميل أكثر من المستحق بـ {amount} ج — سيُرسل لمراجعة المدير"
 EXCHANGE_LIMIT_TEXT = f"وصلت هذه القطعة الحد الأقصى للاستبدال ({MAX_EXCHANGES_PER_PIECE} مرات)."
 
 
@@ -210,6 +211,7 @@ class _Result:
     total_direction: str | None = None     # who pays in total_mode (typed, or following the gold difference)
     amount_error: str = ""                 # the entered money is an impossible answer (see calculate)
     suggested_direction: str | None = None  # who pays when nothing is entered (from gold − refund)
+    excess_paid: Decimal = ZERO            # the shop pays the customer MORE than gold − refund (accepted; the manager reviews it)
 
     @property
     def making_difference(self):
@@ -326,6 +328,7 @@ def calculate(returned, replacements, *, price_set, within_window, total_mode=Fa
         eligible = refund > 0
     gold_signed = gold if delta > 0 else -gold if delta < 0 else ZERO
     amount_error, direction, suggested, total_final, total_rounding = "", None, None, ZERO, ZERO
+    excess_paid = ZERO
     if total_mode:
         base_raw = gold_signed - refund                                  # the result with a replacement making of 0
         base_final = round_to_egp5(abs(base_raw)) * (1 if base_raw >= 0 else -1)
@@ -333,16 +336,21 @@ def calculate(returned, replacements, *, price_set, within_window, total_mode=Fa
         direction = total_direction or suggested
         requested = None if not total_amount else total_amount if direction == CUSTOMER_OWES else -total_amount
         missing, charge = False, ZERO
-        if requested is None or (base_raw > 0 and 0 <= requested < base_raw):
-            # Nothing entered, or the customer pays less than gold − refund (the rest is waived at settlement).
+        if requested is None or (base_raw > 0 and 0 <= requested < base_raw) or (
+                base_raw < 0 and base_final <= requested < base_raw):
+            # Nothing entered, or the customer pays less than gold − refund (the rest is waived at settlement), or the
+            # shop pays what the EGP-5 rounding of gold − refund allows (e.g. 748.80 → 750).
             total_final, total_rounding = base_final, base_final - base_raw
         elif requested >= base_raw:
             total_final = requested                                       # the money really paid IS the final amount
             charge = requested - gold_signed + refund
         else:
-            missing = True
-            amount_error = (f"لا يمكن دفع أكثر من {abs(base_raw):,.2f} ج للعميل في هذا الاستبدال." if base_raw <= 0
-                            else f"على العميل دفع {base_final:,.2f} ج على الأقل؛ لا يمكن أن يدفع المحل للعميل.")
+            # Owner 2026-12-18: nothing is refused. The shop pays the customer more than gold − refund (or pays out where
+            # the customer owes): the amount is accepted, the excess is recorded with the refund (the 031 CHECK allows no
+            # negative making) and goes to a manager review.
+            total_final, excess_paid = requested, base_raw - requested
+            refund += excess_paid
+            eligible = True
         if not missing:
             replacements = _spread_making(replacements, charge)
     else:
@@ -365,7 +373,7 @@ def calculate(returned, replacements, *, price_set, within_window, total_mode=Fa
     return _Result(tuple(returned), tuple(replacements), returned_pure, replacement_pure, pure_delta, valuation,
                    delta, basis, price_karat, price, gold, rate, charge, refund, eligible,
                    bool(open_pieces) if returned else within_window, final,
-                   missing, raw, rounding, total_mode, direction, amount_error, suggested)
+                   missing, raw, rounding, total_mode, direction, amount_error, suggested, excess_paid)
 
 
 MAKING_REQUIRED_TEXT = "اكتب مصنعية القطعة البديلة (ج/جرام)."
@@ -827,10 +835,14 @@ class ExchangeService:
             # Who pays, as typed or as the gold difference suggests (None outside total mode).
             "final_direction": result.total_direction, "suggested_direction": result.suggested_direction,
             "amount_error": result.amount_error,
-            "making_refund": _money(result.making_refund),
-            "making_refund_applies": result.refund_eligible,
-            "making_refund_text": REFUND_TEXT if result.refund_eligible else "",
-            "making_difference": None if result.making_missing else _money(result.making_difference),
+            # The refund shown is the REAL making refund; an accepted excess paid to the customer is its own figure.
+            "making_refund": _money(result.making_refund - result.excess_paid),
+            "making_refund_applies": result.making_refund - result.excess_paid > 0,
+            "making_refund_text": REFUND_TEXT if result.making_refund - result.excess_paid > 0 else "",
+            "excess_paid": _money(result.excess_paid),
+            "excess_paid_text": "" if result.excess_paid <= 0 else EXCESS_TEXT.format(amount=f"{result.excess_paid:,.2f}"),
+            "making_difference": None if result.making_missing
+            else _money(result.making_charge - (result.making_refund - result.excess_paid)),
             # Shown only when a refund would have applied but the window has passed.
             "making_refund_expired": not within,
             "making_refund_expired_text": "" if within else REFUND_EXPIRED_TEXT,
@@ -1003,6 +1015,7 @@ class ExchangeService:
                 "money_received": _money(received), "money_paid": _money(paid), "account_signed": _money(account),
                 "waived_amount": _money(waived),
                 "making_review_required": bool(review), "making_review": review,
+                "excess_review_required": result.excess_paid > 0,
                 "blocking_problems": [{"code": p.code, "message": str(p)} for p in problems]}
 
     @staticmethod
@@ -1086,7 +1099,7 @@ class ExchangeService:
                        # How each replacement was added (audit / History / review): SCAN, SEARCH, MANUAL, OLD_GOLD_STOCK.
                        "replacement_sources": [p.identified_by for p in replacements],
                        "refund_window_hours": MAKING_REFUND_WINDOW_HOURS, "refund_window_open": result.window_open,
-                       "exchange_depth": next_depth,
+                       "exchange_depth": next_depth, "excess_paid": result.excess_paid,
                        "returned_from_earlier_exchange": [p.source_lifecycle_line_id for p in returned if p.source_lifecycle_line_id],
                        "payments": [{"method": p.method_code, "direction": d, "amount": a} for p, d, a in legs]}
             if waived != 0:
@@ -1199,6 +1212,15 @@ class ExchangeService:
                     review_type="MAKING_PRICE", invoice_id=invoice["invoice_id"],
                     summary=f"مصنعية خارج النطاق — استبدال {code}",
                     details={"lifecycle_id": lifecycle_id, "exchange_code": code, "lines": review},
+                    created_by_user_id=actor.user_id)
+            if result.excess_paid > 0:
+                # Owner 2026-12-18: an amount above what the calculation allows is accepted and reviewed, never refused.
+                invoices.insert_management_review(
+                    review_type="CASH_SETTLEMENT", invoice_id=invoice["invoice_id"],
+                    summary=f"مبلغ مدفوع للعميل أكثر من المستحق — استبدال {code}",
+                    details={"lifecycle_id": lifecycle_id, "exchange_code": code,
+                             "adjustment_signed": -result.excess_paid,
+                             "reason": f"استبدال {code}: المستحق {abs(result.signed_amount) - result.excess_paid:,.2f} ج والمدفوع {abs(result.signed_amount):,.2f} ج"},
                     created_by_user_id=actor.user_id)
             event = {"lifecycle_id": lifecycle_id, "exchange_code": code, "signed_amount": result.signed_amount,
                      "unidentified_case_ids": case_ids, "inspection_review_ids": review_ids,

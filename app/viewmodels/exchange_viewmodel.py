@@ -604,8 +604,12 @@ class ExchangeViewModel(QObject):
                                    else "يدفع المحل" if p["money_direction"] == "OUT" else ""),
             "pendingText": p["returned_pending_text"],
             # The derived making only exists once money is entered; before that it is 0 and a review would be noise.
-            "reviewText": "المصنعية خارج نطاق الفئة — ستُرسل لمراجعة المدير"
-                          if p["making_review_required"] and (self._amount or self._account) else "",
+            "reviewText": " • ".join(t for t in (
+                "المصنعية خارج نطاق الفئة — ستُرسل لمراجعة المدير"
+                if p["making_review_required"] and (self._amount or self._account) else "",
+                p.get("excess_paid_text") or "") if t),
+            # An accepted amount above gold − refund (owner 2026-12-18): shown as its own figure, reviewed by the manager.
+            "excessPaid": money(p["excess_paid"]) if Decimal(p.get("excess_paid") or "0") > 0 else "",
             "priceWarning": "، ".join(p.get("price_warnings") or []),
             "needsAck": bool(p.get("requires_price_acknowledgement")),
         }

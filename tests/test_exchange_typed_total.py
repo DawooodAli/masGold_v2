@@ -96,17 +96,41 @@ class TotalModeTests(fx.ExchangeTestCase):
                          ("-6000.00", "SHOP_OWES", "2079.00"))
         self.assertEqual(self.problems(p), [])
 
-    def test_the_shop_cannot_pay_more_than_the_gold_value_minus_the_refund(self):
+    def test_the_shop_paying_more_than_the_gold_value_minus_the_refund_is_accepted_and_reviewed(self):
+        # 403: −6,979 gold, 1,100 refund → the shop owes 8,079. Paying 9,000 is accepted; the 921 above is an excess.
         p = self.service.preview(entered("403", "9000.00"))
-        self.assertEqual((p["complete"], p["signed_amount"]), (False, None))
-        self.assertEqual(self.problems(p)[0], "AMOUNT_NOT_ALLOWED")
-        self.assertIn("8,079.00", p["blocking_problems"][0]["message"])
-        self.assertEqual(p["gold_amount"], "6979.00")                          # the calculation is still shown
-        self.assertRefused("AMOUNT_NOT_ALLOWED", entered("403", "9000.00"))
+        self.assertEqual(self.values(p, "complete", "signed_amount", "direction", "making_charge", "making_refund",
+                                     "excess_paid", "making_difference", "excess_review_required"),
+                         (True, "-9000.00", "SHOP_OWES", "0.00", "1100.00", "921.00", "-1100.00", True))
+        self.assertEqual(self.problems(p), [])
+        self.assertEqual(p["gold_amount"], "6979.00")
+        self.assertIn("921.00", p["excess_paid_text"])
+        self.finalize(entered("403", "9000.00"))
+        stored = self.store.lifecycle[0]["calculation"]
+        # The 031 CHECK has no negative making: the excess is recorded with the refund (7 + 1,100 + 921 = 2,021 → −6,979 − 2,021).
+        self.assertEqual((stored["signed_amount"], stored["making_charge"], stored["making_refund"],
+                          stored["rounding_adjustment"]), (D("-9000.00"), D("0.00"), D("2021.00"), D("0.00")))
+        self.assertEqual(self.store.cash_movements[0]["delta"], D("-9000.00"))
+        (review,) = [r for r in self.store.reviews if r["review_type"] == "CASH_SETTLEMENT"]
+        self.assertEqual(review["details"]["adjustment_signed"], D("-921.00"))
+        self.assertIn("EX000001", review["summary"])
 
-    def test_the_shop_cannot_pay_out_where_the_customer_owes(self):
+    def test_a_shop_payment_within_the_egp5_rounding_is_not_an_excess(self):
+        # 403 with no refund window: −6,979 → the rounded amount is 6,980 and paying exactly that is not an excess.
+        self.store.invoices["500"]["finalized_at"] = fx.NOW - fx.timedelta(days=30)
+        p = self.service.preview(entered("403", "6980.00"))
+        self.assertEqual(self.values(p, "complete", "signed_amount", "excess_paid", "rounding_adjustment"),
+                         (True, "-6980.00", "0.00", "-1.00"))
+        self.assertEqual(self.problems(p), [])
+        p = self.service.preview(entered("403", "6985.00"))                      # beyond the rounding: an excess
+        self.assertEqual(self.values(p, "excess_paid", "excess_review_required"), ("6.00", True))
+
+    def test_the_shop_paying_out_where_the_customer_owes_is_accepted_and_reviewed(self):
         p = self.service.preview(entered("402", "100.00", "SHOP_OWES"))
-        self.assertEqual(self.problems(p)[0], "AMOUNT_NOT_ALLOWED")
+        self.assertEqual((p["complete"], p["signed_amount"], p["excess_review_required"]), (True, "-100.00", True))
+        self.assertEqual(self.problems(p), [])
+        self.finalize(entered("402", "100.00", "SHOP_OWES"))
+        self.assertEqual(len([r for r in self.store.reviews if r["review_type"] == "CASH_SETTLEMENT"]), 1)
 
     def test_the_customer_may_pay_where_the_shop_would_owe(self):
         # 401 is the same weight and karat: gold 0, refund 1,100 → the shop would owe 1,100; the customer pays 100
