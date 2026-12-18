@@ -310,6 +310,9 @@ Item {
                                     Txt { value: lineRow.modelData.pure; color: theme.textMuted
                                           font.pixelSize: theme.fontTableHeader; Layout.preferredWidth: 78 }
                                 }
+                                Txt { objectName: "exchangeLineOrigin_" + lineRow.index
+                                      Layout.fillWidth: true; visible: value.length > 0; value: lineRow.modelData.origin
+                                      color: theme.textMuted; font.pixelSize: theme.fontCaption; elide: Text.ElideRight }
                                 Txt { Layout.fillWidth: true; visible: value.length > 0; value: lineRow.modelData.reason
                                       color: theme.statusWarning; font.pixelSize: theme.fontCaption; elide: Text.ElideRight }
                             }

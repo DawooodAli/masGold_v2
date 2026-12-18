@@ -481,6 +481,10 @@ class ExchangeViewModel(QObject):
                  "identity": self._identity(l.get("barcode"), l.get("inventory_item_id")),
                  "karat": str(l["karat"]), "weight": grams(l["weight_grams"]), "pure": exact_grams(l["pure_grams"]),
                  "exchangeable": l["exchangeable"], "reason": l["reason"],
+                 # A replacement piece of an earlier exchange (115): where it came from and which exchange it would be.
+                 "origin": (f"بديل من الاستبدال {l['exchange_code']}"
+                            + (f" — الاستبدال القادم رقم {l['exchange_depth'] + 1} من 3" if l["exchangeable"] else "")
+                            ) if l.get("chain") else "",
                  "selected": l["line_id"] in self._selected}
                 for l in self._context.get("lines", [])]
 

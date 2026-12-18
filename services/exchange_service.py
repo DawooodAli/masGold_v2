@@ -43,7 +43,7 @@ inventory items (ascending id) → customer → bank accounts.
 """
 import dataclasses
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal, InvalidOperation
 from services.shared_helpers import query_rows
 from services.number_text import normalize_digits
@@ -89,6 +89,10 @@ LINE_REFUSALS = {
 }
 ALREADY_EXCHANGED_TEXT = "تم استبدال هذه القطعة من قبل."
 ALREADY_RETURNED_TEXT = "تم رد هذه القطعة (مرتجع)."
+# Exchange chaining (migration 115): a replacement piece can be exchanged again, at most 3 exchanges per original piece.
+MAX_EXCHANGES_PER_PIECE = 3
+CHAIN_PREFIX = "x"                                  # a chain piece's id in the draft: "x" + its lifecycle line id
+EXCHANGE_LIMIT_TEXT = f"وصلت هذه القطعة الحد الأقصى للاستبدال ({MAX_EXCHANGES_PER_PIECE} مرات)."
 
 
 class ExchangeError(ValueError):
@@ -168,6 +172,12 @@ class _Piece:
     reason_code: str | None = None
     item_type_id: int | None = None
     factory_id: int | None = None
+    # Exchange chaining (115): a RETURNED piece that is an earlier exchange's replacement (instead of an invoice line).
+    source_lifecycle_line_id: str | None = None
+    chain_key: str | None = None                  # its id in the draft ("x<lifecycle line id>")
+    exchange_depth: int = 0                       # how many exchanges this piece already went through (0 = an invoice line)
+    refund_open: bool | None = None               # its own refund window; None = the invoice's window
+    refund_ends_at: datetime | None = None
 
     @property
     def described(self):
@@ -305,12 +315,14 @@ def calculate(returned, replacements, *, price_set, within_window, total_mode=Fa
         price_karat = karat
         gold = (abs(delta) * price).quantize(MONEY, rounding=ROUND_HALF_UP)
     # Returned making: the original invoice's own making of these pieces (never recomputed).
+    # Each piece has its own window: an invoice line the invoice's, a chain piece the previous exchange's (115).
+    open_pieces = [p for p in returned if (within_window if p.refund_open is None else p.refund_open)]
     refund, eligible = ZERO, False
-    if within_window:
-        if any(p.making_total is None for p in returned):
+    if open_pieces:
+        if any(p.making_total is None for p in open_pieces):
             raise ExchangeError("HISTORICAL_MAKING_MISSING", HISTORICAL_MAKING_MISSING_TEXT)
         # A piece sold below the gold value has a NEGATIVE making: nothing of it is refunded (never a negative refund).
-        refund = sum((max(p.making_total, ZERO) for p in returned), ZERO).quantize(MONEY, rounding=ROUND_HALF_UP)
+        refund = sum((max(p.making_total, ZERO) for p in open_pieces), ZERO).quantize(MONEY, rounding=ROUND_HALF_UP)
         eligible = refund > 0
     gold_signed = gold if delta > 0 else -gold if delta < 0 else ZERO
     amount_error, direction, suggested, total_final, total_rounding = "", None, None, ZERO, ZERO
@@ -351,7 +363,8 @@ def calculate(returned, replacements, *, price_set, within_window, total_mode=Fa
         final = round_to_egp5(abs(raw)) * (1 if raw >= 0 else -1)
         rounding = final - raw
     return _Result(tuple(returned), tuple(replacements), returned_pure, replacement_pure, pure_delta, valuation,
-                   delta, basis, price_karat, price, gold, rate, charge, refund, eligible, within_window, final,
+                   delta, basis, price_karat, price, gold, rate, charge, refund, eligible,
+                   bool(open_pieces) if returned else within_window, final,
                    missing, raw, rounding, total_mode, direction, amount_error, suggested)
 
 
@@ -372,6 +385,9 @@ def exchange_summary(row):
                 "making_per_gram": _money(line.get("making_per_gram")),
                 # How a replacement was added: SCAN / SEARCH / MANUAL / OLD_GOLD_STOCK (None for returned pieces).
                 "source": line.get("identification_method"),
+                # 115: how many exchanges this piece's lineage went through (REPLACEMENT: including this one).
+                "exchange_depth": int(line.get("exchange_depth") or 0),
+                "from_earlier_exchange": line.get("source_lifecycle_line_id") not in (None, ""),
                 "disposition": returned_disposition(line) if line["line_role"] == "RETURNED" else None}
     return {"lifecycle_id": row["lifecycle_id"], "code": exchange_code(row["lifecycle_id"]), "read_only": True,
             "source_invoice_id": row["source_invoice_id"], "source_invoice_number": row["source_invoice_number"],
@@ -541,13 +557,21 @@ class ExchangeService:
         """None when the line can be exchanged, else the Arabic reason."""
         if line["line_type"] != "SELL_INVENTORY" or line.get("inventory_item_id") in (None, ""):
             return LINE_REFUSALS.get(line["line_type"], LINE_REFUSALS["OTHER"])
+        if line.get("chain") and int(line.get("exchange_depth") or 0) >= MAX_EXCHANGES_PER_PIECE:
+            return EXCHANGE_LIMIT_TEXT
         if line.get("consumed_by"):
             return ALREADY_EXCHANGED_TEXT
         if line.get("returned_by"):
             return ALREADY_RETURNED_TEXT                   # Return V1: one after-sale use per piece
         return None
 
-    def _pieces(self, draft, lines, items, invoices=None, karats=None):
+    @staticmethod
+    def _exchange_lines(lifecycle, invoice_id):
+        """What can be surrendered: the invoice's own lines plus the identified replacement pieces of its active
+        exchanges that nobody exchanged or returned yet (migration 115, ids "x<lifecycle line id>")."""
+        return list(lifecycle.source_lines(invoice_id)) + list(lifecycle.chain_pieces(invoice_id))
+
+    def _pieces(self, draft, lines, items, invoices=None, karats=None, now=None):
         """Validated returned / replacement pieces from DB rows (`items`: inventory rows by id)."""
         if not draft.returned_line_ids:
             raise ExchangeError("RETURNED_REQUIRED", "اختر القطعة المرتجعة من الفاتورة.")
@@ -567,7 +591,8 @@ class ExchangeService:
             reason = self._line_status(line)
             if reason:
                 raise ExchangeError({ALREADY_EXCHANGED_TEXT: "ALREADY_EXCHANGED",
-                                     ALREADY_RETURNED_TEXT: "ALREADY_RETURNED"}.get(reason, "LINE_NOT_EXCHANGEABLE"),
+                                     ALREADY_RETURNED_TEXT: "ALREADY_RETURNED",
+                                     EXCHANGE_LIMIT_TEXT: "EXCHANGE_LIMIT_REACHED"}.get(reason, "LINE_NOT_EXCHANGEABLE"),
                                     reason)
             item = items.get(str(line["inventory_item_id"]))
             if item is None or item["inventory_status"] != "SOLD":
@@ -575,13 +600,21 @@ class ExchangeService:
             weight = Decimal(str(line["weight_grams"]))
             pure = pure_weight(weight, line["karat_value"])
             making = None if line.get("making_total") is None else Decimal(str(line["making_total"]))
+            chain = {}
+            if line.get("chain"):
+                # The piece the customer got in an earlier exchange: its making refund is the making stored then,
+                # refundable only within the window of THAT exchange.
+                ends = line["occurred_at"] + timedelta(hours=MAKING_REFUND_WINDOW_HOURS)
+                chain = dict(source_lifecycle_line_id=str(line["lifecycle_line_id"]), chain_key=line_id,
+                             exchange_depth=int(line["exchange_depth"]), refund_ends_at=ends,
+                             refund_open=now is not None and now <= ends)
             returned.append(_Piece(
                 inventory_item_id=str(line["inventory_item_id"]), karat_id=int(line["karat_id"]),
                 karat=int(line["karat_value"]), weight=weight, pure=pure, item_name=line.get("item_name_snapshot"),
-                barcode=line.get("barcode_snapshot"), source_line_id=line_id,
+                barcode=line.get("barcode_snapshot"), source_line_id=None if chain else line_id,
                 making_per_gram=None if line.get("making_per_gram") is None else Decimal(str(line["making_per_gram"])),
                 making_per_pure_gram=None if making is None else (making / pure).quantize(RATE, rounding=ROUND_HALF_UP),
-                making_total=making))
+                making_total=making, **chain))
         returned_ids = {p.inventory_item_id for p in returned}
         seen, replacements, described = set(), [], []
         for entry in draft.replacements:
@@ -763,7 +796,7 @@ class ExchangeService:
 
     @staticmethod
     def _piece_view(piece):
-        return {"inventory_item_id": piece.inventory_item_id, "source_line_id": piece.source_line_id,
+        return {"inventory_item_id": piece.inventory_item_id, "source_line_id": piece.source_line_id or piece.chain_key,
                 "item_name": piece.item_name, "barcode": piece.barcode, "karat": piece.karat,
                 "weight_grams": _money(piece.weight), "pure_grams": _grams(piece.pure),
                 "making_per_gram": _money(piece.making_per_gram),
@@ -805,7 +838,10 @@ class ExchangeService:
             "raw_amount": None if result.making_missing else _money(result.raw_amount),
             "rounding_adjustment": None if result.making_missing else _money(result.rounding_adjustment),
             "refund_window_hours": MAKING_REFUND_WINDOW_HOURS,
-            "refund_window_ends_at": (invoice["finalized_at"] + timedelta(hours=MAKING_REFUND_WINDOW_HOURS)).isoformat(sep=" "),
+            "refund_window_ends_at": max(
+                [invoice["finalized_at"] + timedelta(hours=MAKING_REFUND_WINDOW_HOURS)]
+                if not result.returned or any(p.refund_ends_at is None for p in result.returned) else [p.refund_ends_at for p in result.returned]
+            ).isoformat(sep=" "),
             # No final amount exists while the exchange is incomplete (never an invented number).
             "signed_amount": None if result.making_missing else _money(result.signed_amount),
             "amount": None if result.making_missing else _money(abs(result.signed_amount)),
@@ -830,7 +866,7 @@ class ExchangeService:
         def read(connection):
             invoices = self._invoices(connection)
             invoice = invoices.get_invoice(invoice_id)
-            lines = self._lifecycle(connection).source_lines(invoice_id) if invoice else []
+            lines = self._exchange_lines(self._lifecycle(connection), invoice_id) if invoice else []
             return (invoice, lines, self._clock(connection), invoices.active_bank_accounts(), invoices.reference_lists(),
                     invoices.old_gold_balances())
         invoice, lines, now, accounts, lists, balances = self._read(read)
@@ -841,7 +877,10 @@ class ExchangeService:
                 continue
             reason = self._line_status(line)
             weight = Decimal(str(line["weight_grams"]))
-            rows.append({"line_id": line["line_id"], "line_number": line["line_number"],
+            chain = bool(line.get("chain"))
+            rows.append({"line_id": line["line_id"], "line_number": line["line_number"] if not chain else None,
+                         "chain": chain, "exchange_depth": int(line.get("exchange_depth") or 0),
+                         "exchange_code": exchange_code(line["lifecycle_id"]) if chain else "",
                          "line_type": line["line_type"], "inventory_item_id": line.get("inventory_item_id"),
                          "item_name": line.get("item_name_snapshot"), "barcode": line.get("barcode_snapshot"),
                          "karat": line["karat_value"], "weight_grams": _money(weight),
@@ -938,11 +977,11 @@ class ExchangeService:
             now = self._clock(connection)
             price_set = self._gold_prices.get_billing_price_set(self._karat_ids(connection))
             invoice = self._source(invoices.get_invoice(draft.source_invoice_id))
-            lines = lifecycle.source_lines(draft.source_invoice_id)
+            lines = self._exchange_lines(lifecycle, draft.source_invoice_id)
             ids = self._item_ids(draft, lines)
             items = {row["inventory_item_id"]: row for row in (invoices.read_sale_items(ids) if ids else [])}
             karats = {int(p.karat_id): int(p.karat) for p in price_set.prices.values()}
-            returned, replacements, described = self._pieces(draft, lines, items, invoices, karats)
+            returned, replacements, described = self._pieces(draft, lines, items, invoices, karats, now)
             result = calculate(returned, replacements, price_set=price_set,
                                within_window=self._within_window(invoice, now), **_total_arguments(draft))
             ranges = invoices.category_ranges([p.category_id for p in replacements])
@@ -997,11 +1036,11 @@ class ExchangeService:
             if invoices.lock_invoice(draft.source_invoice_id) is None:
                 raise ExchangeError("INVOICE_NOT_FOUND", "الفاتورة غير موجودة.")
             invoice = self._source(invoices.get_invoice(draft.source_invoice_id))
-            lines = lifecycle.source_lines(draft.source_invoice_id)
+            lines = self._exchange_lines(lifecycle, draft.source_invoice_id)
             ids = self._item_ids(draft, lines)
             items = {row["inventory_item_id"]: row for row in (invoices.lock_sale_items(ids) if ids else [])}
             karats = {int(p.karat_id): int(p.karat) for p in price_set.prices.values()}
-            returned, replacements, described = self._pieces(draft, lines, items, invoices, karats)
+            returned, replacements, described = self._pieces(draft, lines, items, invoices, karats, now)
             # F7: lock each karat's COUNTED old-gold ledger and read the balance BEFORE this exchange writes.
             balances = {karat_id: invoices.lock_old_gold_balance(karat_id)
                         for karat_id in sorted({p.karat_id for p in replacements if p.identified_by == OLD_GOLD_STOCK})}
@@ -1038,11 +1077,17 @@ class ExchangeService:
                             else p.provider_timestamp.replace(tzinfo=None)}
                            for p in sorted(price_set.prices.values(), key=lambda p: p.karat)],
             }
+            # Chain depth (115): a replacement is one exchange deeper than the deepest piece surrendered for it.
+            next_depth = max((p.exchange_depth for p in returned), default=0) + 1
+            if next_depth > MAX_EXCHANGES_PER_PIECE:
+                raise ExchangeError("EXCHANGE_LIMIT_REACHED", EXCHANGE_LIMIT_TEXT)
             details = {"returned_item_ids": [p.inventory_item_id for p in returned],
                        "replacement_item_ids": [p.inventory_item_id for p in replacements if not p.described],
                        # How each replacement was added (audit / History / review): SCAN, SEARCH, MANUAL, OLD_GOLD_STOCK.
                        "replacement_sources": [p.identified_by for p in replacements],
                        "refund_window_hours": MAKING_REFUND_WINDOW_HOURS, "refund_window_open": result.window_open,
+                       "exchange_depth": next_depth,
+                       "returned_from_earlier_exchange": [p.source_lifecycle_line_id for p in returned if p.source_lifecycle_line_id],
                        "payments": [{"method": p.method_code, "direction": d, "amount": a} for p, d, a in legs]}
             if waived != 0:
                 details["waived_amount"] = waived          # the part of the difference nobody settled (also the waived_amount column)
@@ -1070,7 +1115,8 @@ class ExchangeService:
                             customer_id=invoice.get("customer_id"), created_by_user_id=actor.user_id,
                             employee_id=actor.employee_id, notes=piece.item_name)
                     line_id = lifecycle.insert_line(lifecycle_id=lifecycle_id, line_role=role, line_number=number,
-                                                    line=piece, old_gold_movement_id=movement_id)
+                                                    line=piece, old_gold_movement_id=movement_id,
+                                                    exchange_depth=piece.exchange_depth if role == "RETURNED" else next_depth)
                     if role == "RETURNED":
                         returned_line_ids[piece.inventory_item_id] = line_id
                     if piece.identified_by == MANUAL:

@@ -11,7 +11,8 @@ from repositories.invoice_repository import _id, _json, _optional_id, _stringify
 REFERENCE_TYPE = "INVOICE_LIFECYCLE"
 
 _LIFECYCLE_IDS = frozenset({"lifecycle_id", "source_invoice_id", "customer_id", "line_id",
-                            "source_invoice_line_id", "inventory_item_id", "payment_id"})
+                            "source_invoice_line_id", "inventory_item_id", "payment_id",
+                            "lifecycle_line_id", "source_lifecycle_line_id"})
 
 
 def exchange_code(lifecycle_id):
@@ -59,6 +60,32 @@ class InvoiceLifecycleRepository(BaseRepository):
         return [dict(_ids(row), consumed_by=None if row["consumed_by"] is None else str(row["consumed_by"]),
                      returned_by=None if row.get("returned_by") is None else str(row["returned_by"]))
                 for row in rows]
+
+    def chain_pieces(self, invoice_id):
+        """Migration 115: the identified replacement pieces of this invoice's ACTIVE exchanges that can still be exchanged
+        again or returned: not surrendered by a later active exchange and not taken by an active Return. Shaped like a
+        source line, with the id "x<lifecycle line id>", the exchange that gave it (its refund window and code) and
+        its depth (how many exchanges the lineage already went through)."""
+        rows = self._fetch_all(
+            """
+            SELECT l.id AS lifecycle_line_id, l.lifecycle_transaction_id AS lifecycle_id, t.occurred_at,
+                   l.exchange_depth, l.inventory_item_id, l.karat_id, l.karat_value, l.weight_grams,
+                   l.item_name_snapshot, l.barcode_snapshot, l.making_per_gram, l.making_total,
+                   ii.inventory_status AS item_status
+            FROM invoice_lifecycle_transactions t
+            JOIN invoice_lifecycle_lines l ON l.lifecycle_transaction_id = t.id
+            LEFT JOIN inventory_items ii ON ii.id = l.inventory_item_id
+            WHERE t.source_invoice_id = %s AND t.transaction_type = 'EXCHANGE' AND t.transaction_status = 'FINALIZED'
+              AND l.line_role = 'REPLACEMENT' AND l.inventory_item_id IS NOT NULL
+              AND l.reversed_by_correction_id IS NULL
+              AND NOT EXISTS (SELECT 1 FROM invoice_lifecycle_lines c
+                               WHERE c.source_lifecycle_line_id = l.id AND c.reversed_by_correction_id IS NULL)
+              AND NOT EXISTS (SELECT 1 FROM invoice_return_lines rl
+                               WHERE rl.source_lifecycle_line_id = l.id AND rl.reversed_by_correction_id IS NULL)
+            ORDER BY t.id, l.line_number
+            """, (_id(invoice_id),))
+        return [dict(_ids(row), line_id=f"x{row['lifecycle_line_id']}", line_type="SELL_INVENTORY", chain=True,
+                     consumed_by=None, returned_by=None) for row in rows]
 
     def exchange_notes(self, invoice_ids):
         """Effective (not reversed) exchanges of a page of invoices in TWO statements: {invoice_id: [(occurred_at, signed_amount)]}."""
@@ -140,7 +167,8 @@ class InvoiceLifecycleRepository(BaseRepository):
             return None
         lines = self._fetch_all(
             """
-            SELECT l.id AS line_id, l.line_role, l.line_number, l.source_invoice_line_id, l.inventory_item_id,
+            SELECT l.id AS line_id, l.line_role, l.line_number, l.source_invoice_line_id, l.source_lifecycle_line_id,
+                   l.exchange_depth, l.inventory_item_id,
                    l.karat_id, l.karat_value, l.weight_grams, l.pure_weight_grams, l.making_per_gram,
                    l.making_per_pure_gram, l.making_total, l.item_name_snapshot, l.barcode_snapshot,
                    l.identification_method,
@@ -198,27 +226,31 @@ class InvoiceLifecycleRepository(BaseRepository):
         )
         return str(lifecycle_id)
 
-    def insert_line(self, *, lifecycle_id, line_role, line_number, line, old_gold_movement_id=None):
+    def insert_line(self, *, lifecycle_id, line_role, line_number, line, old_gold_movement_id=None, exchange_depth=None):
+        """`exchange_depth` (115): a RETURNED line = the depth of the surrendered piece; a REPLACEMENT = 1 + the deepest."""
         if getattr(line, "described", False):
-            return self._insert_described_line(lifecycle_id, line_role, line_number, line, old_gold_movement_id)
+            return self._insert_described_line(lifecycle_id, line_role, line_number, line, old_gold_movement_id,
+                                               exchange_depth)
         line_id, _ = self._execute(
             """
             INSERT INTO invoice_lifecycle_lines (
-                lifecycle_transaction_id, line_role, line_number, source_invoice_line_id, inventory_item_id,
-                karat_id, karat_value, weight_grams, pure_weight_grams, making_per_gram,
-                making_per_pure_gram, making_total, item_name_snapshot, barcode_snapshot,
+                lifecycle_transaction_id, line_role, line_number, source_invoice_line_id, source_lifecycle_line_id,
+                exchange_depth, inventory_item_id, karat_id, karat_value, weight_grams, pure_weight_grams,
+                making_per_gram, making_per_pure_gram, making_total, item_name_snapshot, barcode_snapshot,
                 identification_method
             )
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             """,
             (_id(lifecycle_id), line_role, line_number, _optional_id(line.source_line_id),
+             _optional_id(getattr(line, "source_lifecycle_line_id", None)),
+             getattr(line, "exchange_depth", 0) if exchange_depth is None else exchange_depth,
              _id(line.inventory_item_id), int(line.karat_id), int(line.karat), line.weight, line.pure,
              line.making_per_gram, line.making_per_pure_gram, line.making_total, line.item_name,
              line.barcode, line.identified_by),
         )
         return str(line_id)
 
-    def _insert_described_line(self, lifecycle_id, line_role, line_number, line, old_gold_movement_id):
+    def _insert_described_line(self, lifecycle_id, line_role, line_number, line, old_gold_movement_id, exchange_depth=None):
         """MANUAL (F5) / OLD_GOLD_STOCK (F7) replacement (migration 020): no inventory id, its own snapshots."""
         line_id, _ = self._execute(
             """
@@ -226,14 +258,14 @@ class InvoiceLifecycleRepository(BaseRepository):
                 lifecycle_transaction_id, line_role, line_number, source_invoice_line_id, inventory_item_id,
                 old_gold_movement_id, karat_id, karat_value, weight_grams, pure_weight_grams, making_per_gram,
                 making_per_pure_gram, making_total, item_name_snapshot, barcode_snapshot, factory_snapshot,
-                size_snapshot, identification_method, reason_code, notes
+                size_snapshot, identification_method, reason_code, notes, exchange_depth
             )
-            VALUES (%s, %s, %s, NULL, NULL, %s, %s, %s, %s, %s, %s, %s, %s, %s, NULL, %s, %s, %s, %s, %s)
+            VALUES (%s, %s, %s, NULL, NULL, %s, %s, %s, %s, %s, %s, %s, %s, %s, NULL, %s, %s, %s, %s, %s, %s)
             """,
             (_id(lifecycle_id), line_role, line_number, _optional_id(old_gold_movement_id), int(line.karat_id),
              int(line.karat), line.weight, line.pure, line.making_per_gram, line.making_per_pure_gram,
              line.making_total, line.item_name, line.factory_name, line.size, line.identified_by, line.reason_code,
-             line.notes),
+             line.notes, getattr(line, "exchange_depth", 0) if exchange_depth is None else exchange_depth),
         )
         return str(line_id)
 

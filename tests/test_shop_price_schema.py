@@ -24,7 +24,7 @@ class MigrationContractTests(unittest.TestCase):
         self.assertIn("MIGRATION_114_REFUSED_missing_113", self.forward)
         self.assertRegex(self.forward, r"INSERT INTO schema_migrations\(version,name\) VALUES \(114,")
         self.assertLessEqual(len(re.search(r"VALUES \(114,'([^']*)'", self.forward).group(1)), 150)
-        self.assertEqual(len({f.name: f for f in load_chain(require_committed=False)}), 114)
+        self.assertEqual(len({f.name: f for f in load_chain(require_committed=False)}), 115)
 
     def test_the_permission_is_granted_to_the_four_operational_roles_only_and_never_twice(self):
         stripped = sql.strip_comments(self.forward)

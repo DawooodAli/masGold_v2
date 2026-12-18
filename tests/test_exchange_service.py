@@ -244,11 +244,43 @@ class LifecycleRepo:
         self.store.lifecycle.append(dict(kwargs, lifecycle_id=lifecycle_id, calculation=dataclasses.asdict(c)))
         return lifecycle_id
 
-    def insert_line(self, *, lifecycle_id, line_role, line_number, line, old_gold_movement_id=None):
+    def chain_pieces(self, invoice_id):
+        """Migration 115: the identified replacement pieces of this invoice's active exchanges that no later active
+        exchange has surrendered (same filter as the real query)."""
+        taken = {l["source_lifecycle_line_id"] for l in self.store.lifecycle_lines
+                 if l.get("source_lifecycle_line_id") and not l.get("reversed")}
+        rows = []
+        for index, l in enumerate(self.store.lifecycle_lines, 1):
+            header = self.store.lifecycle[int(l["lifecycle_id"]) - 1]
+            if (l["role"] != "REPLACEMENT" or not l["inventory_item_id"] or l.get("reversed")
+                    or str(header["source_invoice_id"]) != str(invoice_id) or str(index) in taken):
+                continue
+            stored = self.store.items[str(l["inventory_item_id"])]
+            rows.append({"line_id": f"x{index}", "lifecycle_line_id": str(index), "lifecycle_id": l["lifecycle_id"],
+                         "occurred_at": header["occurred_at"], "exchange_depth": l["exchange_depth"],
+                         "line_type": "SELL_INVENTORY", "inventory_item_id": l["inventory_item_id"],
+                         "karat_id": l["karat_id"], "karat_value": l["karat"], "weight_grams": l["weight"],
+                         "item_name_snapshot": l["item_name"], "barcode_snapshot": l["barcode"],
+                         "making_per_gram": l["making_per_gram"], "making_total": l["making_total"],
+                         "item_status": stored["inventory_status"], "chain": True, "consumed_by": None,
+                         "returned_by": None})
+        return rows
+
+    def insert_line(self, *, lifecycle_id, line_role, line_number, line, old_gold_movement_id=None, exchange_depth=None):
         if line.source_line_id and any(l["source_invoice_line_id"] == line.source_line_id
                                        for l in self.store.lifecycle_lines):
             raise RuntimeError("Duplicate entry for key uq_lifecycle_source_line")
-        assert (line_role == "RETURNED") == (line.source_line_id is not None)
+        chain = getattr(line, "source_lifecycle_line_id", None)
+        if chain and any(l.get("source_lifecycle_line_id") == chain and not l.get("reversed")
+                         for l in self.store.lifecycle_lines):
+            raise RuntimeError("Duplicate entry for key uq_lifecycle_active_source_lifecycle_line")
+        # chk_lifecycle_line_source / chk_lifecycle_line_depth (115), enforced here as MySQL would.
+        depth = getattr(line, "exchange_depth", 0) if exchange_depth is None else exchange_depth
+        if line_role == "RETURNED":
+            assert (line.source_line_id is None) != (chain is None)
+            assert depth <= 2 and (chain is None) == (depth == 0)
+        else:
+            assert line.source_line_id is None and chain is None and 1 <= depth <= 3
         assert line.pure == pure_weight(line.weight, line.karat)
         # The 020 source-identity CHECK, enforced here as MySQL would.
         source = line.identified_by
@@ -262,6 +294,9 @@ class LifecycleRepo:
                 assert line.inventory_item_id is None and old_gold_movement_id is not None
         self.store.lifecycle_lines.append({"lifecycle_id": lifecycle_id, "role": line_role, "number": line_number,
                                            "source_invoice_line_id": line.source_line_id,
+                                           "source_lifecycle_line_id": chain, "exchange_depth": depth,
+                                           "karat_id": line.karat_id, "karat": line.karat, "barcode": line.barcode,
+                                           "making_total": line.making_total,
                                            "inventory_item_id": line.inventory_item_id, "pure": line.pure,
                                            "making_per_gram": line.making_per_gram, "source": source,
                                            "old_gold_movement_id": old_gold_movement_id,

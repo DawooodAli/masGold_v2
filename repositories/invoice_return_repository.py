@@ -82,7 +82,8 @@ class InvoiceReturnRepository(BaseRepository):
         rows = self._fetch_all(
             """
             SELECT t.id AS lifecycle_id, t.signed_amount, t.occurred_at, t.transaction_status,
-                   l.id AS lifecycle_line_id, l.line_role, l.line_number, l.source_invoice_line_id, l.inventory_item_id,
+                   l.id AS lifecycle_line_id, l.line_role, l.line_number, l.source_invoice_line_id,
+                   l.source_lifecycle_line_id, l.inventory_item_id,
                    l.karat_id, l.karat_value, l.weight_grams, l.item_name_snapshot, l.barcode_snapshot,
                    l.identification_method, l.reversed_by_correction_id,
                    ii.inventory_status AS item_status, it.name AS item_type_name,
