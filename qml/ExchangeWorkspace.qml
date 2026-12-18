@@ -519,7 +519,6 @@ Item {
                         Head { value: "الباركود"; Layout.preferredWidth: 76; visible: exchangePage.width >= 1200 }
                         Head { value: "عيار"; Layout.preferredWidth: 34 }
                         Head { value: "الوزن"; Layout.preferredWidth: 78 }
-                        Head { value: "مصنعية ج/جرام"; Layout.preferredWidth: 92 }
                         Item { Layout.preferredWidth: 52 }
                     }
                     Repeater {
@@ -549,14 +548,6 @@ Item {
                                 Txt { value: repRow.modelData.karat; Layout.preferredWidth: 34 }
                                 Txt { value: repRow.modelData.weight; color: theme.textPrimary; font.bold: true
                                       Layout.preferredWidth: 78 }
-                                // Every replacement has its own making (owner rule): always typed here.
-                                Field { objectName: "exchangeMaking_" + repRow.index
-                                        Layout.preferredWidth: 92
-                                        enabled: exchangePage.editable
-                                        text: repRow.modelData.making
-                                        placeholderText: activeFocus || text.length ? "" : "مصنعية"
-                                        validator: RegularExpressionValidator { regularExpression: /^[0-9]{0,6}([.][0-9]{0,2})?$/ }
-                                        onTextEdited: exchangePage.vm.setMaking(repRow.modelData.itemId, text) }
                                 Btn { text: "حذف"; implicitWidth: 52; implicitHeight: 26; enabled: exchangePage.editable
                                       onClicked: exchangePage.vm.removeReplacement(repRow.modelData.itemId) }
                             }
@@ -568,6 +559,34 @@ Item {
                     WeightTotals { objectName: "exchangeReplacementTotals"
                                    visible: !!exchangePage.vm && exchangePage.vm.replacements.length > 0
                                    summary: exchangePage.totals; accent: theme.priceSell }
+
+                    // Owner 2026-12-18: no making per gram. The cashier types what is PAID and who pays;
+                    // the service derives the replacement making from it (shown below in the calculation).
+                    RowLayout {
+                        objectName: "exchangePaidRow"
+                        Layout.fillWidth: true
+                        visible: !!exchangePage.vm && exchangePage.vm.replacements.length > 0
+                        layoutDirection: Qt.RightToLeft; spacing: 8
+                        Txt { value: "الفرق المدفوع"; color: theme.textSecondary; font.bold: true
+                              font.pixelSize: theme.fontBodyStrong }
+                        Choice {
+                            objectName: "exchangePaidDirection"
+                            Layout.preferredWidth: 150
+                            enabled: exchangePage.editable
+                            model: [{ code: "CUSTOMER_OWES", text: "مدفوع من العميل" },
+                                    { code: "SHOP_OWES", text: "مدفوع للعميل" }]
+                            textRole: "text"; valueRole: "code"
+                            currentIndex: exchangePage.vm && exchangePage.vm.finalDirection === "SHOP_OWES" ? 1 : 0
+                            onActivated: exchangePage.vm.setFinalDirection(currentValue)
+                        }
+                        MoneyField { objectName: "exchangePaidAmount"
+                                enabled: exchangePage.editable
+                                text: exchangePage.vm ? exchangePage.vm.finalAmount : ""
+                                placeholderText: activeFocus || text.length ? "" : "المبلغ"
+                                validator: RegularExpressionValidator { regularExpression: /^[0-9]{0,9}([.][0-9]{0,2})?$/ }
+                                onTextEdited: exchangePage.vm.setFinalAmount(text) }
+                        Item { Layout.fillWidth: true }
+                    }
                 }
             }
 
@@ -591,15 +610,16 @@ Item {
                            strong: true }
                     Pair { objectName: "exchangeMakingRefund"; label: "مصنعية المرتجع المستردة"
                            value: exchangePage.s.makingRefund || "" }
-                    Pair { objectName: "exchangeMakingReplacement"; label: "مصنعية البديل"
+                    Pair { objectName: "exchangeMakingReplacement"
+                           label: exchangePage.s.totalMode ? "مصنعية البديل (محسوبة من المبلغ)" : "مصنعية البديل"
                            value: exchangePage.s.makingReplacement || ""
                            valueColor: exchangePage.s.makingMissing ? theme.amber : theme.textPrimary }
                     Pair { objectName: "exchangeMakingDifference"; label: "فرق المصنعية"
                            value: exchangePage.s.makingDifference || ""; strong: true
                            valueColor: exchangePage.s.makingMissing ? theme.amber : theme.textPrimary }
-                    Pair { objectName: "exchangeRawAmount"; visible: !!exchangePage.s.complete
+                    Pair { objectName: "exchangeRawAmount"; visible: !!exchangePage.s.complete && !exchangePage.s.totalMode
                            label: "الإجمالي قبل التقريب"; value: exchangePage.s.rawAmount || "" }
-                    Pair { objectName: "exchangeRounding"; visible: !!exchangePage.s.complete
+                    Pair { objectName: "exchangeRounding"; visible: !!exchangePage.s.complete && !exchangePage.s.totalMode
                            label: "التقريب"; value: exchangePage.s.rounding || "" }
                 }
                 Txt { objectName: "exchangeIncomplete"; Layout.fillWidth: true; visible: value.length > 0

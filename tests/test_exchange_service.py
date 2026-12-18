@@ -933,13 +933,15 @@ class ReplacementSourceTests(ExchangeTestCase):
 class SettlementBarTests(ExchangeTestCase):
     """The settlement shown with the result (ViewModel display over the service preview)."""
 
-    def model(self, replacement, amount="", account="", method="PHYSICAL_CASH"):
+    def model(self, replacement, amount="", account="", method="PHYSICAL_CASH", final="10965"):
+        """`final`: the paid amount typed by the cashier (owner 2026-12-18); 10,965 is what the old per-gram making 0 gave."""
         from app.viewmodels.exchange_viewmodel import ExchangeViewModel
         vm = ExchangeViewModel(self.session, self.service)
         vm._context = self.service.context("500")
         vm._selected = ["1"]
         vm._replacements = [dict(replacement, key="r1")]
         vm._method, vm._amount, vm._account = method, amount, account
+        vm._final = final
         vm._preview = self.service.preview(vm._draft())
         return vm
 
@@ -956,12 +958,12 @@ class SettlementBarTests(ExchangeTestCase):
                          ("على حساب العميل", "المتبقي 10,965 ج", False))
 
     def test_shop_owes_exposes_money_out(self):
-        s = self.model(self.identified("302", "8.000", "7.000")).settlement
+        s = self.model(self.identified("302", "8.000", "7.000"), final="13910").settlement
         self.assertEqual((s["resultLabel"], s["due"], s["moneyLabel"], s["accountLabel"]),
-                         ("للعميل", "13,915 ج", "يدفع المحل للعميل", "للعميل على حسابه"))
+                         ("للعميل", "13,910 ج", "يدفع المحل للعميل", "للعميل على حسابه"))
 
     def test_zero_shows_no_payment(self):
-        vm = self.model(self.identified("300", "10.000", "8.750", making="150"))
+        vm = self.model(self.identified("300", "10.000", "8.750", making="150"), final="0")
         self.assertEqual(vm.settlement, {"direction": "NONE", "resultLabel": "لا يوجد فرق مالي", "due": "",
                                          "needsMoney": False, "remainingText": "", "complete": True})
         self.assertTrue(vm.canFinalize)
@@ -1215,7 +1217,7 @@ class HistoryPresentationTests(unittest.TestCase):
                     self.assertIsNone(standalone.search(path.read_text(encoding="utf-8")), str(path))
         self.assertIn("ج/جرام", MAKING_REQUIRED_TEXT)                              # rate wording
         qml = (root / "qml" / "ExchangeWorkspace.qml").read_text(encoding="utf-8")
-        self.assertIn('"مصنعية ج/جرام"', qml)
+        self.assertNotIn('"مصنعية ج/جرام"', qml)                                   # owner 2026-12-18: the cashier types the paid amount instead
         self.assertEqual(grams(D("3.50")), "3.50")                                # labelled: still unitless
         self.assertEqual(money(D("24000")), "24,000 ج")                          # currency unchanged
 

@@ -1,8 +1,11 @@
 """استبدال (Exchange V1): the workspace opened from an invoice in سجل الفواتير.
 
-QML only forwards selections (returned lines, scanned replacements, typed making, the money
-legs); every number shown comes from ExchangeService.preview() and is formatted here. Nothing
-is calculated in QML or in this ViewModel. The read-only exchange detail uses the same object."""
+QML only forwards selections (returned lines, scanned replacements, the typed paid amount and who
+pays, the money legs); every number shown comes from ExchangeService.preview() and is formatted here.
+Nothing is calculated in QML or in this ViewModel. The read-only exchange detail uses the same object.
+
+Owner 2026-12-18: the cashier no longer types a making per gram; he types what is PAID (من العميل /
+للعميل) and the service derives the replacement making from it (ExchangeDraft.total_mode)."""
 from decimal import Decimal
 
 from PySide6.QtCore import QObject, Property, QTimer, Signal, Slot
@@ -55,6 +58,7 @@ class ExchangeViewModel(QObject):
     def _reset(self):
         self._mode, self._context, self._selected, self._replacements = "", {}, [], []
         self._method, self._amount, self._bank, self._account = "PHYSICAL_CASH", "", "", ""
+        self._final, self._final_dir = "", ""      # the typed paid amount; who pays ("" = follows the gold difference)
         self._economics = 0                # bumped by every economic change; stale previews are dropped
         self._notes, self._preview, self._result = "", {}, {}
         self._error, self._scan_error, self._ack = "", "", False
@@ -293,6 +297,22 @@ class ExchangeViewModel(QObject):
                 return
 
     @Slot(str)
+    def setFinalAmount(self, text):
+        """The paid amount typed by the cashier (unsigned). It decides the exchange total, so the money settled
+        against the previous total is discarded; the last calculation stays on screen until the new one arrives
+        (Save is off while it is computed), so the field the cashier is typing in never disappears."""
+        text = (text or "").strip()
+        if text != self._final:
+            self._final = text
+            self._economics_changed(keep_final=True)
+
+    @Slot(str)
+    def setFinalDirection(self, code):
+        if code in ("CUSTOMER_OWES", "SHOP_OWES") and code != self.finalDirection:
+            self._final_dir = code
+            self._economics_changed(keep_final=True)
+
+    @Slot(str)
     def setMethod(self, code):
         if code in METHOD_TEXT and code != self._method:
             self._method, self._bank = code, ""
@@ -320,6 +340,8 @@ class ExchangeViewModel(QObject):
     @Slot()
     def payFullAmount(self):
         """Put the whole difference computed by the service into the money leg."""
+        if self._preview_timer.isActive() or "preview" in self._busy:
+            return                                   # the difference on screen is being recalculated
         if self._preview.get("amount") and self._preview.get("signed_amount") not in (None, "0.00"):
             self._amount, self._account = self._preview["amount"], ""
             self._changed_input()
@@ -329,13 +351,17 @@ class ExchangeViewModel(QObject):
         self._ack = bool(value)
         self.changed.emit()
 
-    def _economics_changed(self):
+    def _economics_changed(self, keep_final=False):
         """The ONE recalculation path for anything that changes what the exchange is worth (returned
-        selection, replacement added / removed, replacement making). The old result and the money entered
-        against it are discarded at once — a previous total can never survive or be settled."""
+        selection, replacement added / removed, the typed paid amount). The money entered against the old
+        result is discarded at once — a previous total can never be settled. A changed selection also
+        discards the old result and the typed paid amount (it was typed for other pieces); typing the
+        paid amount itself keeps them (keep_final) and only waits for the new calculation."""
         self._economics += 1
-        self._preview = {}
         self._amount, self._account = "", ""
+        if not keep_final:
+            self._preview = {}
+            self._final, self._final_dir = "", ""
         self._changed_input()
 
     def _changed_input(self):
@@ -357,7 +383,8 @@ class ExchangeViewModel(QObject):
         return ExchangeDraft(
             source_invoice_id=self._context["invoice_id"], returned_line_ids=tuple(self._selected),
             replacements=tuple(self._replacement_input(r, ReplacementInput) for r in self._replacements),
-            payments=payments, account_amount=self._account or None, notes=self._notes.strip() or None)
+            payments=payments, account_amount=self._account or None, notes=self._notes.strip() or None,
+            total_mode=True, final_amount=self._final or None, final_direction=self._final_dir or None)
 
     @staticmethod
     def _replacement_input(r, ReplacementInput):
@@ -537,6 +564,16 @@ class ExchangeViewModel(QObject):
     def accountAmount(self):
         return self._account
 
+    @Property(str, notify=changed)
+    def finalAmount(self):
+        """The paid amount typed by the cashier (what the field shows)."""
+        return self._final
+
+    @Property(str, notify=changed)
+    def finalDirection(self):
+        """Who pays: the cashier's choice, else the one the service derived from the gold difference."""
+        return self._final_dir or self._preview.get("final_direction") or "CUSTOMER_OWES"
+
     @Property("QVariantMap", notify=changed)
     def summary(self):
         """The calculation, every step visible: gold, then making (returned refund / replacement /
@@ -565,7 +602,9 @@ class ExchangeViewModel(QObject):
             "goldAmount": signed_text(gold_signed) if gold_signed else money("0"),
             "makingRefund": money(p["making_refund"]) if p["making_refund_applies"] else (
                 "لا يوجد" if not p["making_refund_expired"] else "انتهت المدة"),
-            "makingReplacement": "غير محددة" if p["making_missing"] else money(p["making_charge"]),
+            "makingReplacement": ("—" if p.get("total_mode") else "غير محددة") if p["making_missing"]
+                                 else money(p["making_charge"]),
+            "totalMode": bool(p.get("total_mode")),
             "makingDifference": "غير مكتمل" if p["making_missing"] else signed_text(p["making_difference"]),
             "makingMissing": p["making_missing"], "makingRequired": True,
             "rawAmount": "" if not complete else signed_text(p["raw_amount"]),
