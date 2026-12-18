@@ -856,6 +856,16 @@ class HistoryListQueryTests(unittest.TestCase):
         self.assertNotIn("i.invoice_type = %s", sql)
         self.assertIn("MIXED", params)
 
+    def test_a_fully_reversed_invoice_is_not_listed(self):
+        # Owner 2026-12-18: cancelled invoices are removed from the list (still one query, no placeholder added).
+        from repositories.invoice_repository import InvoiceRepository
+        connection = self.Connection()
+        InvoiceRepository(connection).search_invoice_history(limit=51)
+        sql, params = connection.log[0]
+        self.assertIn("NOT EXISTS (SELECT 1 FROM transaction_corrections rv WHERE rv.correction_type = 'FULL_REVERSAL'", sql)
+        self.assertIn("rv.source_type = 'INVOICE' AND rv.source_id = i.id", sql)
+        self.assertEqual(sql.count("%s"), len(params))
+
     def test_the_type_and_karat_filter_is_one_exists_on_the_same_saved_line(self):
         from repositories.invoice_repository import InvoiceRepository
         connection = self.Connection()

@@ -366,6 +366,13 @@ class CashViewTests(FinancialTestCase):
         viewer = self.fin_service(frozenset({"APP_LOGIN", "CASH_VIEW"})).cash_view()
         self.assertEqual((viewer["bank_accounts"], viewer["can_operate"]), ([], False))      # no bank names
 
+    def test_cash_screen_query_leaves_out_every_movement_of_a_fully_reversed_invoice(self):
+        # Owner 2026-12-18: a cancelled invoice and its reversal are both absent from the period rows AND from the side totals.
+        sql = inspect.getsource(RealRepository.cash_flow)
+        self.assertIn("rv.correction_type = 'FULL_REVERSAL'", sql)
+        self.assertIn("rv.source_type = 'INVOICE' AND rv.source_id = r.invoice_id", sql)
+        self.assertLess(sql.index("rv.source_id = r.invoice_id"), sql.index("SELECT * FROM period"))     # inside the window the totals use
+
     def test_every_read_model_label_key_has_an_arabic_name(self):
         sql = inspect.getsource(RealRepository._resolved)
         block = sql[sql.index("END AS source_type"):sql.index("END AS label_key")]

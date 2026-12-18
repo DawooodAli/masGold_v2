@@ -204,6 +204,10 @@ class FinancialAccountRepository(BaseRepository):
                      COUNT(*) OVER (PARTITION BY SIGN(r.amount_delta)) AS side_count
               FROM resolved r
               WHERE r.occurred_at >= %s AND r.occurred_at < %s AND (%s = '' OR r.label_key = %s)
+                -- Owner 2026-12-18: a fully reversed (cancelled) invoice is not shown here at all: neither its own movements nor
+                -- the reversal's (they net to zero, so the safe's real movement is unchanged). Display only; the ledger keeps both.
+                AND NOT EXISTS (SELECT 1 FROM transaction_corrections rv WHERE rv.correction_type = 'FULL_REVERSAL'
+                                  AND rv.source_type = 'INVOICE' AND rv.source_id = r.invoice_id)
             )
             SELECT * FROM period WHERE n <= %s ORDER BY occurred_at DESC, id DESC
             """,

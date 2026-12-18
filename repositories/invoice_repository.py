@@ -882,6 +882,9 @@ class InvoiceRepository(BaseRepository):
             LEFT JOIN invoice_customer_snapshots s ON s.invoice_id = i.id
             LEFT JOIN employees e ON e.id = i.employee_id
             WHERE i.invoice_status <> 'DRAFT'
+              -- Owner 2026-12-18: a fully reversed (cancelled) invoice is not listed (its record and detail stay; the RV is its audit trail).
+              AND NOT EXISTS (SELECT 1 FROM transaction_corrections rv WHERE rv.correction_type = 'FULL_REVERSAL'
+                              AND rv.source_type = 'INVOICE' AND rv.source_id = i.id)
               AND (%s IS NULL OR i.customer_id = %s)
               AND (%s OR i.invoice_number LIKE %s ESCAPE '!' OR i.legacy_bill_number LIKE %s ESCAPE '!'
                    OR s.mobile_snapshot LIKE %s ESCAPE '!'
