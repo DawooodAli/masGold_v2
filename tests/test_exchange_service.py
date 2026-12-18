@@ -1374,6 +1374,25 @@ class HistoryExchangeActionTests(unittest.TestCase):
         self.assertTrue(InvoiceHistoryService._has_unexchanged_piece(
             lines + [{"kind": "INVENTORY", "inventory_item_id": "26"}], taken))
 
+    def test_a_reversed_exchange_gives_the_piece_back_so_the_action_shows_again(self):
+        # Owner 2026-12-18 (invoice 26121610): EX000005 was reversed, the sold piece is SOLD again, yet no استبدال button.
+        lines = [{"kind": "INVENTORY", "inventory_item_id": "25"}]
+        reversed_exchange = [{"reversed": True, "returned": [{"role": "RETURNED", "inventory_item_id": "25"}],
+                              "replacements": [{"role": "REPLACEMENT", "inventory_item_id": "99", "exchange_depth": 1}]}]
+        self.assertTrue(InvoiceHistoryService._has_unexchanged_piece(lines, reversed_exchange))
+
+    def test_a_replacement_piece_of_an_active_exchange_can_be_exchanged_again_up_to_the_limit(self):
+        lines = [{"kind": "INVENTORY", "inventory_item_id": "25"}]
+
+        def exchange(depth, taken="25", given="99"):
+            return {"reversed": False, "returned": [{"inventory_item_id": taken}],
+                    "replacements": [{"inventory_item_id": given, "exchange_depth": depth}]}
+        self.assertTrue(InvoiceHistoryService._has_unexchanged_piece(lines, [exchange(1)]))        # chain piece, depth 1 of 3
+        self.assertTrue(InvoiceHistoryService._has_unexchanged_piece(lines, [exchange(2)]))
+        self.assertFalse(InvoiceHistoryService._has_unexchanged_piece(lines, [exchange(3)]))       # limit reached
+        self.assertFalse(InvoiceHistoryService._has_unexchanged_piece(                              # surrendered again
+            lines, [exchange(1), exchange(2, taken="99", given="98"), exchange(3, taken="98", given="97")]))
+
 
 class HistoryTimelineTests(unittest.TestCase):
     def test_exchanged_event_carries_amount_and_link(self):

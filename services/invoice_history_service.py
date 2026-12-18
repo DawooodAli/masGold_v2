@@ -490,10 +490,18 @@ class InvoiceHistoryService:
 
     @staticmethod
     def _has_unexchanged_piece(sale_lines, exchanges):
-        """A stock piece of this invoice that no exchange has taken back yet (display only)."""
-        returned = {p["inventory_item_id"] for x in exchanges for p in x["returned"]}
-        return any(line["kind"] == "INVENTORY" and line.get("inventory_item_id") not in (None, "")
-                   and str(line["inventory_item_id"]) not in returned for line in sale_lines)
+        """Display only: a stock piece of this invoice that no ACTIVE exchange has taken back yet, or an identified
+        replacement piece of an active exchange that can still be exchanged again (migration 115, at most 3 times).
+        A reversed exchange gives its pieces back and counts for nothing."""
+        from services.exchange_service import MAX_EXCHANGES_PER_PIECE
+        active = [x for x in exchanges if not x.get("reversed")]
+        returned = {str(p["inventory_item_id"]) for x in active for p in x["returned"]}
+        if any(line["kind"] == "INVENTORY" and line.get("inventory_item_id") not in (None, "")
+               and str(line["inventory_item_id"]) not in returned for line in sale_lines):
+            return True
+        return any(p.get("inventory_item_id") not in (None, "") and str(p["inventory_item_id"]) not in returned
+                   and int(p.get("exchange_depth") or 0) < MAX_EXCHANGES_PER_PIECE
+                   for x in active for p in x.get("replacements", []))
 
     def _exchanges(self, invoices, invoice_id, events):
         """Only read when the invoice was exchanged (an EXCHANGED event exists): one lifecycle read each."""
