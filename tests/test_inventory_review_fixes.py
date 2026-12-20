@@ -49,7 +49,7 @@ class HistoryLookupTests(unittest.TestCase):
             "sale": {"invoice_id": "15", "invoice_number": "26100203", "invoice_date": "2026-10-01 19:51:00",
                      "customer_name": "علي عبدالرحمن"}}
 
-    def vm(self, found):
+    def vm(self, found, listed=()):
         from PySide6.QtGui import QGuiApplication
         QGuiApplication.instance() or QGuiApplication([])
         from app.viewmodels.inventory_viewmodel import InventoryViewModel
@@ -58,7 +58,7 @@ class HistoryLookupTests(unittest.TestCase):
         class Service:
             def get_stock_items(self, **kwargs):
                 calls.append(kwargs)
-                return []                                      # the SOLD piece is not current stock
+                return list(listed)                            # the SOLD piece itself is not current stock
 
             def get_stock_summary(self):
                 return {"total_items": 0, "equivalent_21_weight_grams": D("0")}
@@ -82,6 +82,20 @@ class HistoryLookupTests(unittest.TestCase):
         vm.setFilters(2, 0)                                                     # another karat: no card
         self.assertFalse(vm.hasHistoryPiece)
         self.assertEqual(calls[-1], {"search": "01261001", "karat_id": 2, "item_type_id": None, "scrap_only": False})
+
+    def test_a_sold_barcode_is_still_found_when_other_pieces_match_the_text(self):
+        # Owner 2026-12-20: 03260904 (sold) was hidden because 103260904 / 113260904 contain the same digits and filled the list.
+        other = {"inventory_item_id": "8", "inventory_status": "IN_STOCK", "barcode_value": "101261001"}
+        vm, _ = self.vm(self.SOLD, listed=[other])
+        vm.search("01261001")
+        self.assertEqual(len(vm.items), 1)                                     # the other piece is listed as before
+        self.assertTrue(vm.hasHistoryPiece)                                    # and the sold one is shown read only beside it
+        self.assertEqual((vm.historyPiece["barcode"], vm.historyPiece["status"]), ("01261001", "مباعة"))
+
+    def test_a_piece_already_in_the_list_gets_no_second_card(self):
+        vm, _ = self.vm(dict(self.SOLD, inventory_status="IN_STOCK"), listed=[{"inventory_item_id": "7", "inventory_status": "IN_STOCK"}])
+        vm.search("01261001")
+        self.assertFalse(vm.hasHistoryPiece)
 
     def test_current_stock_pieces_never_show_a_history_card(self):
         vm, _ = self.vm(dict(self.SOLD, inventory_status="IN_STOCK"))

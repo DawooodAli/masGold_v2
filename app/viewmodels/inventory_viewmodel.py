@@ -304,7 +304,9 @@ class InventoryViewModel(QObject):
             return
         # A piece that is in stock again (it was sold and came back) still shows its old invoices; a piece in stock that never sold needs no card.
         came_back = piece.get("inventory_status") == "IN_STOCK" and bool(piece.get("sales"))
-        if (self._items and not came_back) or (piece.get("inventory_status") == "IN_STOCK" and not came_back):
+        # Owner 2026-12-20: other pieces whose barcode merely CONTAINS the text must not hide a sold piece; only the piece itself being listed does.
+        listed = any(str(item.get("inventory_item_id")) == str(piece["inventory_item_id"]) for item in self._items)
+        if (listed or piece.get("inventory_status") == "IN_STOCK") and not came_back:
             return
         if self._karat_filter and int(piece.get("karat_id") or 0) != self._karat_filter:
             return
