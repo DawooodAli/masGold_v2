@@ -649,6 +649,7 @@ class InvoicePageTests(unittest.TestCase):
         self.settle()
         self.assertEqual((self.text("summaryGoldValue"), self.text("summaryEffectiveSale"),
                           self.text("summaryAverageMaking")), ("65,435 ج", "67,010 ج", "149.90"))
+        self.assertEqual(self.text("summaryAverageMakingLabel"), "المتوسط")        # owner 2026-12-23: just «المتوسط», at every size
         self.assertIsNone(self.visual_item("summaryMaking"))                  # no total making for the salesman
         self.assertEqual((self.text("paymentDirectionLabel"), self.text("summaryDueLabel"), self.text("summaryDue")),
                          ("المستلم من العميل", "المستلم من العميل", "67,010 ج"))

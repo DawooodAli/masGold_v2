@@ -2029,7 +2029,7 @@ Item {
                                     anchors.centerIn: parent
                                     layoutDirection: Qt.RightToLeft
                                     spacing: 6
-                                    FieldLabel { text: invoicePage.compact ? "م. المصنعية" : "متوسط المصنعية"; color: theme.textSecondary }
+                                    FieldLabel { objectName: "summaryAverageMakingLabel"; text: "المتوسط"; color: theme.textSecondary }
                                     Value {
                                         objectName: "summaryAverageMaking"
                                         text: invoiceVM.summary.averageMaking || "—"
