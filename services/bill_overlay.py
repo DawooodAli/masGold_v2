@@ -22,6 +22,7 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime
 from decimal import Decimal, ROUND_DOWN
 import os
+import re
 
 # ---------------------------------------------------------------- paper
 PAPER_WIDTH_MM, PAPER_HEIGHT_MM = 210.0, 148.0          # A5 landscape — unchanged from the prototype
@@ -197,6 +198,16 @@ def short_method_label(payment, account, opposite, outgoing):
     return label
 
 
+# Stock imported from the old program carries this note (tools/import_golddb_stock.py); it is internal and never printed.
+_IMPORT_NOTE = re.compile(r"مستورد من البرنامج القديم\s*(\([^)]*\))?")
+
+
+def printed_note(text):
+    """The line's note as printed: the old-program import note removed, a real note beside it kept."""
+    cleaned = _IMPORT_NOTE.sub("", text or "")
+    return re.sub(r"^[\s—\-–،,;:]+|[\s—\-–،,;:]+$", "", cleaned)
+
+
 def build_overlay(invoice):
     """The printed content, only from the persisted invoice (its snapshots and finalize time).
 
@@ -214,7 +225,7 @@ def build_overlay(invoice):
         weight=f"{Decimal(str(line['weight_grams'])):.3f}",
         karat=str(line.get("karat_value") or ""),
         qty=str(int(line.get("quantity") or 1)),
-        notes=(line.get("notes") or "").strip()) for index, line in enumerate(sale_lines))
+        notes=printed_note(line.get("notes"))) for index, line in enumerate(sale_lines))
 
     when = invoice.get("finalized_at") or invoice.get("invoice_date")
     if isinstance(when, str):

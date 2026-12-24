@@ -213,6 +213,15 @@ class OverlayContentTests(unittest.TestCase):
         for value in ("1", "خاتم", "لوكس", "0.400", "18", "مقاس 18", "ملاحظات\nNotes", "رقم\nSerial"):
             self.assertIn(value, page)
 
+    def test_the_imported_from_old_program_note_is_never_printed(self):
+        # Owner 2026-12-24: stock imported from the old program carries this note; the customer's paper must not show it.
+        for note in ("مستورد من البرنامج القديم (رقم 123)", "مستورد من البرنامج القديم", "مستورد من البرنامج القديم (...)"):
+            overlay = bill_overlay.build_overlay(invoice_row(lines=[sale_line(0, notes=note)]))
+            self.assertEqual(overlay.rows[0].notes, "")
+        mixed = bill_overlay.build_overlay(invoice_row(lines=[sale_line(0, notes="مقاس 18 — مستورد من البرنامج القديم (رقم 9)")]))
+        self.assertEqual(mixed.rows[0].notes, "مقاس 18")                              # a real note beside it stays
+        self.assertEqual(bill_overlay.build_overlay(invoice_row(lines=[sale_line(0, notes="مقاس 18")])).rows[0].notes, "مقاس 18")
+
     def test_old_gold_bought_from_the_customer_is_not_a_printed_row(self):
         row = invoice_row(lines=[sale_line(0), old_gold_line(0), old_gold_line(1)])
         overlay = bill_overlay.build_overlay(row)
