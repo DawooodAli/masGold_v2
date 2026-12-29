@@ -54,6 +54,10 @@ def _decimal(value):
     return None if value in (None, "") else Decimal(str(value))
 
 
+# Owner 2026-12-29: a replacement piece of an exchange is listed with the source it really came from (F7 = scrap, F5 = manual).
+REPLACEMENT_LINE_TYPE = {"OLD_GOLD_STOCK": "SELL_OLD_GOLD", "MANUAL": "SELL_UNIDENTIFIED"}
+
+
 def _history_lines(raw):
     """The saved lines of one invoice for the history list (old-style layout): the JSON array built by
     the list query. The array order is not guaranteed on MySQL, so the parsed lines are sorted by their
@@ -223,7 +227,7 @@ class InvoiceHistoryService:
             gone = {i for x in item["exchanges"] for i in x["returned"]}
             if item["exchanges"] and item.get("lines") is not None:
                 item["lines"] = [l for l in item["lines"] if l.get("item_id") not in gone] + [
-                    {"line_number": 10_000, "line_type": "SELL_INVENTORY", "karat": r["karat"],
+                    {"line_number": 10_000, "line_type": REPLACEMENT_LINE_TYPE.get(r.get("method"), "SELL_INVENTORY"), "karat": r["karat"],
                      "weight": _decimal(r["weight"]), "name": r["name"], "making": None, "factory": None, "item_id": r["item_id"],
                      "exchanged": True}
                     for x in item["exchanges"] for r in x["replacements"]]

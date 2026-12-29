@@ -117,7 +117,7 @@ class InvoiceLifecycleRepository(BaseRepository):
         for p in self._fetch_all(
                 f"""
                 SELECT l.lifecycle_transaction_id AS lifecycle_id, l.line_role, l.inventory_item_id, l.karat_value,
-                       l.weight_grams, l.item_name_snapshot
+                       l.weight_grams, l.item_name_snapshot, l.identification_method
                 FROM invoice_lifecycle_lines l
                 WHERE l.lifecycle_transaction_id IN ({life_marks}) ORDER BY l.line_number
                 """, tuple(int(r["lifecycle_id"]) for r in effective)):
@@ -130,7 +130,8 @@ class InvoiceLifecycleRepository(BaseRepository):
                 "returned": [str(p["inventory_item_id"]) for p in lines
                              if p["line_role"] == "RETURNED" and p["inventory_item_id"] is not None],
                 "replacements": [{"item_id": None if p["inventory_item_id"] is None else str(p["inventory_item_id"]),
-                                  "karat": p["karat_value"], "weight": p["weight_grams"], "name": p["item_name_snapshot"]}
+                                  "karat": p["karat_value"], "weight": p["weight_grams"], "name": p["item_name_snapshot"],
+                                  "method": p.get("identification_method")}
                                  for p in lines if p["line_role"] == "REPLACEMENT"]})
         return notes
 

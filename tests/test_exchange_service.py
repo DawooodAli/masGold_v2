@@ -1394,6 +1394,24 @@ class HistoryExchangeActionTests(unittest.TestCase):
             lines, [exchange(1), exchange(2, taken="99", given="98"), exchange(3, taken="98", given="97")]))
 
 
+class HistoryExchangeLineSourceTests(unittest.TestCase):
+    def test_a_replacement_keeps_the_real_source_of_its_piece(self):
+        # Owner 2026-12-29: an F7 replacement is scrap, an F5 one is manual, a scanned / searched one is stock.
+        class Lifecycle:
+            def exchange_notes(self, ids):
+                pieces = [("1", None), ("2", "SCAN"), (None, "MANUAL"), (None, "OLD_GOLD_STOCK")]
+                return {"9": [{"occurred_at": None, "signed_amount": "0", "returned": [],
+                               "replacements": [{"item_id": i, "karat": 21, "weight": "2", "name": "خاتم", "method": m}
+                                                for i, m in pieces]}]}
+        service = InvoiceHistoryService.__new__(InvoiceHistoryService)
+        service._lifecycle = lambda connection: Lifecycle()
+        service._read = lambda actor, read: read(type("I", (), {"connection": None})())
+        item = {"invoice_id": "9", "is_legacy": False, "lines": []}
+        service._attach_exchanges(None, [item])
+        self.assertEqual([line["line_type"] for line in item["lines"]],
+                         ["SELL_INVENTORY", "SELL_INVENTORY", "SELL_UNIDENTIFIED", "SELL_OLD_GOLD"])
+
+
 class HistoryTimelineTests(unittest.TestCase):
     def test_exchanged_event_carries_amount_and_link(self):
         events = [{"event_id": "1", "event_type": "FINALIZED", "occurred_at": NOW, "performed_by_name": "أ"},

@@ -458,13 +458,23 @@ Item {
                                         // THIS row's saved line: الصنف (coloured like the old program —
                                         // أخضر = بيع المحل، برتقالي = شراء/كسر) then its karat, weight
                                         // and REAL factory.
-                                        Txt { cellSize: historyPage.fontTable; font.bold: true
-                                              color: (line.modelData && line.modelData.exchanged) ? theme.red
-                                                   : (line.modelData && line.modelData.buy) ? theme.amber : theme.green
-                                              value: (line.modelData && line.modelData.name) || ""
-                                              Layout.fillWidth: true
-                                              Layout.preferredWidth: historyPage.mini ? 124 : 150
-                                              Layout.minimumWidth: 80 }
+                                        // Owner 2026-12-29: beside the name, where the sold piece came from (مخزون / كسر / يدوي / رفايع).
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            Layout.preferredWidth: historyPage.mini ? 124 : 150
+                                            Layout.minimumWidth: 80
+                                            layoutDirection: Qt.RightToLeft
+                                            spacing: 4
+                                            Txt { cellSize: historyPage.fontTable; font.bold: true
+                                                  color: (line.modelData && line.modelData.exchanged) ? theme.red
+                                                       : (line.modelData && line.modelData.buy) ? theme.amber : theme.green
+                                                  value: (line.modelData && line.modelData.name) || ""
+                                                  Layout.fillWidth: true }
+                                            Txt { objectName: "historyLineSource_" + row.index + "_" + line.index
+                                                  cellSize: historyPage.fontTableHead; color: theme.textMuted
+                                                  value: (line.modelData && line.modelData.source) || ""
+                                                  visible: value.length > 0 }
+                                        }
                                         // The karat carries the top bar's karat colour (18 / 21 / 22 / 24).
                                         Txt { cellSize: historyPage.fontTable; font.bold: true
                                               color: { var k = Number(line.modelData && line.modelData.karat);

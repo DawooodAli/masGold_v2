@@ -399,8 +399,9 @@ class HistoryReprintAndImmutabilityTests(unittest.TestCase):
 class StaticHistory:
     def __init__(self):
         self.calls = []
+        lines = json.dumps([{"t": "SELL_INVENTORY", "k": 21, "w": "10.000", "n": "خاتم", "m": "900", "f": "لوكس", "no": 1, "i": 100}])
         service, _, self.printer = make(permissions=MANAGER, rows=[summary_row("26092701", FINALIZED_AT,
-                                                                              invoice_id="21")])
+                                                                              invoice_id="21", lines_json=lines)])
         self.real = service
 
     def search(self, **kwargs):
@@ -457,6 +458,16 @@ class HistoryViewModelTests(unittest.TestCase):
                           row["typeText"]),
                          ("26092701", "⁦2026-09-27⁩", "21:51", "90,000 ج", "89,000 ج",
                           "مسددة جزئياً", "بيع"))
+
+    def test_each_list_line_says_where_the_sold_piece_came_from(self):
+        # Owner 2026-12-29: the list tells a sale from the stock (مخزون) from one taken from the scrap (كسر).
+        from app.viewmodels.invoice_history_viewmodel import list_line
+        base = {"karat": 21, "weight": Decimal("2.5"), "name": "خاتم", "making": None, "factory": "NR"}
+        sources = {t: list_line(dict(base, line_type=t))["source"] for t in
+                   ("SELL_INVENTORY", "SELL_OLD_GOLD", "SELL_UNIDENTIFIED", "SELL_RAFAYEA", "BUY_OLD_GOLD")}
+        self.assertEqual(sources, {"SELL_INVENTORY": "مخزون", "SELL_OLD_GOLD": "كسر", "SELL_UNIDENTIFIED": "يدوي",
+                                   "SELL_RAFAYEA": "رفايع", "BUY_OLD_GOLD": ""})
+        self.assertEqual(list_line({"karat": 21, "weight": None, "line_type": ""})["source"], "")      # unknown stays blank
 
     def test_typing_is_debounced_into_one_search(self):
         for text in ("2", "26", "2609", "26092701"):

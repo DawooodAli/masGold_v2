@@ -43,6 +43,12 @@ class InvoiceHistoryPageTests(page_harness.InvoicePageTests):
             number = self.visual_item("historyNumber_0")       # the first line-row of the invoice group
             self.assert_inside_window(number)
             self.assertLessEqual(number.property("contentWidth"), number.property("width") + 1, f"number clipped at {width}")
+            # Owner 2026-12-29: the sold piece's source (مخزون / كسر) is readable beside its name and not clipped.
+            source = self.visual_item("historyLineSource_0_0")
+            self.assertIsNotNone(source, f"no source label at {width}")
+            self.assertEqual(source.property("text"), "مخزون")
+            self.assert_inside_window(source)
+            self.assertLessEqual(source.property("contentWidth"), source.property("width") + 1, f"source clipped at {width}")
             self.shot(f"list-{width}x{height}")
             # Double-click opens the invoice (as finalized).
             point = row.mapToScene(QPointF(row.width() / 2, row.height() / 2)).toPoint()

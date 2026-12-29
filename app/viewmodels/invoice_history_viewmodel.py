@@ -70,6 +70,10 @@ def known_rate(value):
     return UNAVAILABLE if value is None else rate(value)
 
 
+# Owner 2026-12-29: where the sold piece came from, shown beside its name in the list (nothing is guessed: unknown stays blank).
+LINE_SOURCE_TEXT = {"SELL_INVENTORY": "مخزون", "SELL_OLD_GOLD": "كسر", "SELL_UNIDENTIFIED": "يدوي", "SELL_RAFAYEA": "رفايع"}
+
+
 def list_line(line):
     """One display line of the history list (old-style layout): the item's name, karat, weight, factory
     and making exactly as saved on that line. Unknown values stay blank (a legacy line) or "—", never
@@ -82,6 +86,7 @@ def list_line(line):
             "factory": (line.get("factory") or "").strip() or "—",
             # The colour of the row: the customer's old gold (شراء) apart from shop sales (بيع).
             "buy": line.get("line_type") == "BUY_OLD_GOLD",
+            "source": LINE_SOURCE_TEXT.get(line.get("line_type"), ""),
             # The piece an exchange put in place of the sold one (shown in red in the list).
             "exchanged": bool(line.get("exchanged"))}
 
