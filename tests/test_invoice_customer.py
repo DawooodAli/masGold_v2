@@ -17,7 +17,7 @@ class Store:
         self.balances = {1: D("29400.00"), 2: D("-500.00")}
         self.ledger = [{"id": "50", "customer_id": "1", "amount_delta": D("29400.00")}]
         self.dependents = {"exchange": 0, "return": 0, "correction": 0}
-        self.moves, self.audits, self.order = [], [], []
+        self.moves, self.audits, self.order, self.renames = [], [], [], []
 
 
 class Repo:
@@ -49,6 +49,9 @@ class Repo:
     def move(self, invoice, old, customer, effect, *, user_id, reason):
         self.store.moves.append((int(invoice["id"]), None if old is None else int(old["id"]), int(customer["id"]), effect, user_id, reason))
         return (2 if old is not None and effect != 0 else 0), 0
+
+    def rename_snapshot(self, invoice, customer, *, user_id, reason):
+        self.store.renames.append((int(invoice["id"]), int(customer["id"]), user_id, reason))
 
     def audit(self, **values):
         self.store.audits.append(values)
@@ -160,6 +163,65 @@ class ChangeTests(unittest.TestCase):
         self.assertEqual((store.moves, store.audits, store.order), ([], [], []))
 
 
+class NameOnlyTests(unittest.TestCase):
+    """Owner 2026-12-30: an invoice that already has an exchange, a return or a correction / reversal can still get the right NAME on its printed identity.
+    Only the invoice's customer snapshot (name, code, mobile, place, type) changes; no account row, no balance, no old-gold row and not the invoice's customer_id move."""
+
+    def depend(self, name="correction"):
+        service, store = build()
+        store.dependents[name] = 1
+        return service, store
+
+    def test_a_dependent_record_no_longer_blocks_the_change_and_only_the_printed_name_changes(self):
+        for name in ("exchange", "return", "correction"):
+            with self.subTest(name=name):
+                service, store = self.depend(name)
+                result = service.change("5", "2", "الاسم اتكتب بالغلط", True)
+                self.assertEqual(store.moves, [])                                           # no ledger row, no old-gold row, no invoice customer_id
+                self.assertEqual(store.renames, [(5, 2, 9, "الاسم اتكتب بالغلط")])
+                self.assertEqual((result["customer"], result["ledger_rows_posted"]), ("أسلم بدران", 0))
+                meta = store.audits[0]["metadata"]
+                self.assertEqual((meta["name_only"], meta["account_effect"], meta["ledger_rows_posted"], meta["old_gold_rows_moved"]), (True, "0.00", 0, 0))
+                self.assertEqual(meta["dependents"], [{"exchange": "استبدال", "return": "مرتجع", "correction": "تصحيح أو عكس"}[name]])
+                self.assertEqual((meta["old_balance"], meta["old_balance_after"], meta["new_balance"], meta["new_balance_after"]), ("29400.00",) * 2 + ("-500.00",) * 2)
+
+    def test_the_preview_says_name_only_and_moves_no_balance(self):
+        service, store = self.depend()
+        preview = service.preview("5", "2")
+        self.assertEqual((preview["name_only"], preview["account_effect"]), (True, "0.00"))
+        self.assertEqual((preview["old_balance"], preview["old_balance_after"], preview["new_balance"], preview["new_balance_after"]), ("29400.00",) * 2 + ("-500.00",) * 2)
+        self.assertEqual((store.moves, store.renames, store.audits), ([], [], []))
+
+    def test_without_a_dependent_record_the_whole_invoice_still_moves(self):
+        service, store = build()
+        self.assertFalse(service.preview("5", "2")["name_only"])
+
+    def test_the_ledger_of_the_corrections_is_not_inspected_in_name_only_mode(self):
+        service, store = self.depend()
+        store.ledger = [{"id": "50", "customer_id": "1", "amount_delta": D("29400.00")}, {"id": "70", "customer_id": "7", "amount_delta": D("10.00")}]
+        service.change("5", "2", "x", True)
+        self.assertEqual(len(store.renames), 1)
+
+    def test_the_same_printed_customer_is_no_change_but_a_renamed_invoice_can_be_set_back(self):
+        service, store = self.depend()
+        with self.assertRaises(InvoiceCustomerError) as caught:
+            service.change("5", "1", "x", True)                                              # the invoice already prints customer 1
+        self.assertEqual(caught.exception.code, "NO_CHANGE")
+        store.invoice["customer_code_snapshot"], store.invoice["customer_name_snapshot"] = "C000002", "أسلم بدران"      # earlier renamed to customer 2
+        service.change("5", "1", "x", True)
+        self.assertEqual(store.renames, [(5, 1, 9, "x")])
+
+    def test_a_not_finalized_or_unconfirmed_change_is_still_refused(self):
+        service, store = self.depend()
+        with self.assertRaises(InvoiceCustomerError):
+            service.change("5", "2", "x", False)
+        store.invoice["invoice_status"] = "VOIDED"
+        with self.assertRaises(InvoiceCustomerError) as caught:
+            service.change("5", "2", "x", True)
+        self.assertEqual(caught.exception.code, "INVOICE_NOT_FINALIZED")
+        self.assertEqual(store.renames, [])
+
+
 class RefusalTests(unittest.TestCase):
     def refused(self, code, args):
         service, store = build()
@@ -182,17 +244,6 @@ class RefusalTests(unittest.TestCase):
         with self.assertRaises(InvoiceCustomerError) as caught:
             service.change("5", "2", "x", True)
         self.assertEqual(caught.exception.code, "INVOICE_NOT_FINALIZED")
-
-    def test_an_exchange_a_return_or_a_correction_on_the_invoice_blocks_the_change(self):
-        for name, word in (("exchange", "استبدال"), ("return", "مرتجع"), ("correction", "تصحيح")):
-            with self.subTest(name=name):
-                service, store = build()
-                store.dependents[name] = 1
-                with self.assertRaises(InvoiceCustomerError) as caught:
-                    service.change("5", "2", "x", True)
-                self.assertEqual(caught.exception.code, "HAS_DEPENDENTS")
-                self.assertIn(word, str(caught.exception))
-                self.assertEqual(store.moves, [])
 
     def test_a_ledger_entry_that_does_not_belong_to_the_invoice_customer_blocks_the_change(self):
         service, store = build()

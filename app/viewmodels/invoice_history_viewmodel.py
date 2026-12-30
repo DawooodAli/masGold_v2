@@ -551,6 +551,12 @@ class InvoiceHistoryViewModel(QObject):
     @staticmethod
     def _customer_view(facts):
         """The preview as short lines, never a story: who it is now, who it becomes, and what happens to the two accounts (only when the invoice wrote an account entry)."""
+        if facts.get("name_only"):
+            # An Exchange / Return / correction exists: only the printed name changes, nothing in any account moves.
+            return {"ok": True, "movesAccount": False, "nameOnly": True, "lines": [
+                {"label": "الاسم الحالي", "value": facts.get("printed_name") or facts["old"]["name"] or "بدون عميل"},
+                {"label": "الاسم الجديد", "value": f"{facts['new']['name']} ({facts['new']['code']})"},
+                {"label": "ملحوظة", "value": "على الفاتورة " + " و".join(facts["dependents"]) + ": يتغير الاسم المطبوع عليها فقط، وحسابات العملاء ما بتتحركش."}]}
         effect = Decimal(facts["account_effect"])
         lines = [{"label": "العميل الحالي", "value": facts["old"]["name"] or "بدون عميل"},
                  {"label": "العميل الجديد", "value": f"{facts['new']['name']} ({facts['new']['code']})"}]
@@ -577,7 +583,7 @@ class InvoiceHistoryViewModel(QObject):
         if error:
             self._customer_message, self._customer_ok = str(error), False
             return
-        self._customer_message, self._customer_ok, self._customer_preview = "تم تغيير العميل.", True, {}
+        self._customer_message, self._customer_ok, self._customer_preview = ("تم تغيير الاسم على الفاتورة." if (result or {}).get("name_only") else "تم تغيير العميل."), True, {}
         if self._detail_id:
             self.openInvoice(self._detail_id)
         self._run_search(self._page)

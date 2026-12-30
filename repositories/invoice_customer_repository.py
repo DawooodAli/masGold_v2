@@ -75,6 +75,13 @@ class InvoiceCustomerRepository(BaseRepository):
             gold = self._update("UPDATE old_gold_movements SET customer_id = %s WHERE invoice_id = %s AND customer_id IS NULL", (new_id, invoice_id))
         return posted, gold
 
+    def rename_snapshot(self, invoice, customer, *, user_id, reason):
+        """Name only (the invoice has an Exchange / Return / correction): the printed identity takes the new customer's CURRENT name, code, mobile, place and type. The invoice's customer_id, the snapshot's own
+        customer_id and balances, the ledger and the old-gold movements are not touched. The reason and actor are recorded by the caller's audit row."""
+        self._update("UPDATE invoice_customer_snapshots SET customer_code_snapshot = %s, customer_name_snapshot = %s, mobile_snapshot = %s, place_snapshot = %s, customer_type_snapshot = %s "
+                     "WHERE invoice_id = %s",
+                     (customer["customer_code"], customer["name"], customer["mobile"], customer["place"], customer["customer_type_name"], int(invoice["id"])))
+
     def audit(self, *, user_id, invoice, description, metadata):
         import json
         cursor = self.connection.cursor()

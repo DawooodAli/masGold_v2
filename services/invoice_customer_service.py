@@ -5,8 +5,10 @@ old-gold movements it recorded. The account effect moves with two NEW ledger row
 original ledger row is never rewritten, and a later Reversal of the invoice reverses the per-customer net. The old-gold movements only change their customer attribution (the stock grams do not change).
 Nothing else moves: later settlements, deposits and the old customer's other invoices stay where they are.
 
-Refused: an invoice that is not FINALIZED, one that already has an Exchange, a Return or a correction / reversal (their entries would be left behind), the same customer, and an inactive or merged
-customer. TRANSACTION_CORRECT (OWNER / MANAGER) is rechecked in the transaction, the actor is the session user, a reason and one explicit confirmation are mandatory, and the change is audited with both
+An invoice that already has an Exchange, a Return or a correction / reversal (owner 2026-12-30) is NOT refused any more, but only its printed identity changes («الاسم على الفاتورة فقط»): the customer snapshot
+(name, code, mobile, place, type). No account row, no balance, no old-gold row and not the invoice's customer_id move, because the dependents' own entries stay on the customer they were written for.
+
+Refused: an invoice that is not FINALIZED, the same customer, and an inactive or merged customer. TRANSACTION_CORRECT (OWNER / MANAGER) is rechecked in the transaction, the actor is the session user, a reason and one explicit confirmation are mandatory, and the change is audited with both
 customers, the moved rows and both balances. Lock order: the two customers in ASCENDING id order, then the invoice and its ledger rows.
 
 Same rule family as the seller change and the customer merge (migration 087); the old customer's balance changes by exactly what the invoice wrote, the new customer's by the same amount."""
@@ -74,11 +76,13 @@ class InvoiceCustomerService:
             raise InvoiceCustomerError("CUSTOMER_NOT_FOUND", "العميل الجديد غير موجود.")
         if not new["is_active"] or new["merged_into_customer_id"] is not None:
             raise InvoiceCustomerError("CUSTOMER_INACTIVE", "العميل الجديد غير فعّال أو تم دمجه.")
+        found = [DEPENDENT_TEXT[name] for name, count in repository.dependents(invoice_id).items() if count]
+        if found:                                                                              # name only: the printed identity is the whole change
+            if invoice.get("customer_code_snapshot") == new["customer_code"]:
+                raise InvoiceCustomerError("NO_CHANGE", "هذا هو الاسم المكتوب على الفاتورة بالفعل.")
+            return invoice, old_id, locked.get(old_id), new, Decimal("0.00"), found
         if old_id == customer_id:
             raise InvoiceCustomerError("NO_CHANGE", "هذا هو عميل الفاتورة الحالي بالفعل.")
-        found = [DEPENDENT_TEXT[name] for name, count in repository.dependents(invoice_id).items() if count]
-        if found:
-            raise InvoiceCustomerError("HAS_DEPENDENTS", "لا يمكن تغيير العميل: على الفاتورة " + " و".join(found) + ". عالج ذلك أولًا.")
         nets = {}
         for r in repository.ledger_rows(invoice_id, lock=lock):                                   # the invoice's own entry plus any earlier change: the NET per customer is what the invoice left
             key = int(r["customer_id"])
@@ -86,7 +90,7 @@ class InvoiceCustomerService:
         if any(net != 0 for key, net in nets.items() if key != old_id):
             raise InvoiceCustomerError("LEDGER_MISMATCH", "حركات الحساب المسجلة لهذه الفاتورة لا تطابق عميلها الحالي. راجع المدير.")
         effect = nets.get(old_id, Decimal("0.00")) if old_id is not None else Decimal("0.00")
-        return invoice, old_id, locked.get(old_id), new, effect
+        return invoice, old_id, locked.get(old_id), new, effect, []
 
     # ------------------------------------------------------------------ read: what would change
     def preview(self, invoice_id, customer_id, *, _expected_actor=None):
@@ -98,14 +102,15 @@ class InvoiceCustomerService:
         new_number = _id(customer_id, "CUSTOMER_REQUIRED", "اختر العميل الجديد.")
         with self._transaction() as connection:
             repository = self._repository(connection)
-            invoice, old_id, old, new, effect = self._checked(repository, invoice_number, new_number, lock=False)
+            invoice, old_id, old, new, effect, dependents = self._checked(repository, invoice_number, new_number, lock=False)
             old_balance = None if old_id is None else repository.balance(old_id)
             new_balance = repository.balance(new_number)
-        return self._facts(invoice, old, new, effect, old_balance, new_balance)
+        return self._facts(invoice, old, new, effect, old_balance, new_balance, dependents)
 
     @staticmethod
-    def _facts(invoice, old, new, effect, old_balance, new_balance):
-        return {"invoice_number": invoice["invoice_number"], "old": _identity(old) if old else {"id": None, "code": None, "name": invoice.get("customer_name_snapshot")},
+    def _facts(invoice, old, new, effect, old_balance, new_balance, dependents=()):
+        return {"invoice_number": invoice["invoice_number"], "name_only": bool(dependents), "dependents": list(dependents),
+                "printed_name": invoice.get("customer_name_snapshot"), "old": _identity(old) if old else {"id": None, "code": None, "name": invoice.get("customer_name_snapshot")},
                 "new": _identity(new), "account_effect": str(effect),
                 "old_balance": None if old_balance is None else str(old_balance), "old_balance_after": None if old_balance is None else str(Decimal(str(old_balance)) - effect),
                 "new_balance": str(new_balance), "new_balance_after": str(Decimal(str(new_balance)) + effect)}
@@ -125,16 +130,20 @@ class InvoiceCustomerService:
         with self._transaction() as connection:
             actor = self._authorization.require_permission_for_write(connection, session_actor, PERMISSION)
             repository = self._repository(connection)
-            invoice, old_id, old, new, effect = self._checked(repository, invoice_number, new_number, lock=True)
+            invoice, old_id, old, new, effect, dependents = self._checked(repository, invoice_number, new_number, lock=True)
             old_balance = None if old_id is None else repository.balance(old_id)
             new_balance = repository.balance(new_number)
-            ledger_posted, gold_moved = repository.move(invoice, old, new, effect, user_id=actor.user_id, reason=text)
-            facts = self._facts(invoice, old, new, effect, old_balance, new_balance)
-            repository.audit(user_id=actor.user_id, invoice=invoice, description=f"تغيير العميل في الفاتورة {invoice['invoice_number']}",
-                             metadata={"reason": text, "old_customer_id": old_id, "old_customer_name": facts["old"]["name"], "new_customer_id": new_number, "new_customer_name": new["name"],
+            if dependents:
+                repository.rename_snapshot(invoice, new, user_id=actor.user_id, reason=text)
+                ledger_posted, gold_moved = 0, 0
+            else:
+                ledger_posted, gold_moved = repository.move(invoice, old, new, effect, user_id=actor.user_id, reason=text)
+            facts = self._facts(invoice, old, new, effect, old_balance, new_balance, dependents)
+            repository.audit(user_id=actor.user_id, invoice=invoice, description=(f"تغيير الاسم المطبوع في الفاتورة {invoice['invoice_number']}" if dependents else f"تغيير العميل في الفاتورة {invoice['invoice_number']}"),
+                             metadata={"reason": text, "name_only": bool(dependents), "dependents": list(dependents), "printed_name_before": facts["printed_name"], "old_customer_id": old_id, "old_customer_name": facts["old"]["name"], "new_customer_id": new_number, "new_customer_name": new["name"],
                                        "account_effect": facts["account_effect"], "ledger_rows_posted": ledger_posted, "old_gold_rows_moved": gold_moved,
                                        "old_balance": facts["old_balance"], "old_balance_after": facts["old_balance_after"],
                                        "new_balance": facts["new_balance"], "new_balance_after": facts["new_balance_after"]})
             if not self._session.is_current(session_actor):
                 raise PermissionError("انتهت جلسة الدخول.")
-        return {"invoice_id": str(invoice_number), "customer": new["name"], "ledger_rows_posted": ledger_posted}
+        return {"invoice_id": str(invoice_number), "customer": new["name"], "ledger_rows_posted": ledger_posted, "name_only": bool(dependents)}

@@ -76,3 +76,12 @@ class CustomerChangePreviewTests(unittest.TestCase):
     def test_a_walk_in_invoice_says_there_was_no_customer(self):
         view = fixture.InvoiceHistoryViewModel._customer_view({**self.FACTS, "account_effect": "0.00", "old": {"id": None, "code": None, "name": None}, "old_balance": None, "old_balance_after": None})
         self.assertEqual(view["lines"][0]["value"], "بدون عميل")
+
+    def test_an_invoice_with_a_dependent_record_shows_name_only_and_no_account_lines(self):
+        view = fixture.InvoiceHistoryViewModel._customer_view({**self.FACTS, "account_effect": "0.00", "name_only": True, "dependents": ["استبدال", "تصحيح أو عكس"], "printed_name": "اسلم بدران"})
+        values = {line["label"]: line["value"] for line in view["lines"]}
+        self.assertTrue(view["ok"] and view["nameOnly"] and not view["movesAccount"])
+        self.assertEqual([line["label"] for line in view["lines"]], ["الاسم الحالي", "الاسم الجديد", "ملحوظة"])
+        self.assertEqual((values["الاسم الحالي"], values["الاسم الجديد"]), ("اسلم بدران", "أسلم بدران (C000002)"))
+        self.assertIn("استبدال وتصحيح أو عكس", values["ملحوظة"])
+        self.assertIn("الاسم المطبوع", values["ملحوظة"])
