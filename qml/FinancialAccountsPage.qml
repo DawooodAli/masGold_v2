@@ -425,13 +425,7 @@ Rectangle {
     // the customers who owe the shop (right) and the customers the shop owes (left); the search narrows both.
     Dialog {
         id: customerCashDialog; objectName: "customerCashDialog"
-        property string mode: ""                      // "" (lists only) | IN | OUT
-        function begin() { mode = ""; searchBox.text = ""; page.vm.loadCustomerCash(""); open() }
-        function startEntry(direction, customerId) {
-            mode = direction; ccAmount.text = ""; ccNote.text = ""; ccAccount.currentIndex = 0; page.vm.prepareCustomerCash()
-            if (customerId) ccCustomer.setCustomerId(customerId); else ccCustomer.clear()
-            ccAmount.forceActiveFocus()
-        }
+        function begin() { searchBox.text = ""; page.vm.loadCustomerCash(""); open() }
         anchors.centerIn: parent; width: page.width - 24; height: page.height - 24
         modal: true; font.family: "Cairo"
         closePolicy: page.vm && page.vm.customerCashBusy ? Popup.NoAutoClose : Popup.CloseOnEscape
@@ -443,55 +437,9 @@ Rectangle {
                 Txt { text: "حركة نقدية عملاء"; font.bold: true; font.pixelSize: theme.fontSection; color: theme.gold }
                 Field { id: searchBox; objectName: "customerCashSearch"; Layout.fillWidth: true; placeholderText: "ابحث باسم العميل أو التليفون"
                         onTextEdited: page.vm.loadCustomerCash(text) }
-                Btn { objectName: "customerCashIn"; text: "نقدية داخلة"; chosen: customerCashDialog.mode === "IN"
-                      onClicked: customerCashDialog.startEntry("IN", "") }
-                Btn { objectName: "customerCashOut"; text: "نقدية خارجة"; chosen: customerCashDialog.mode === "OUT"
-                      onClicked: customerCashDialog.startEntry("OUT", "") }
+                Btn { objectName: "customerCashOther"; text: "عميل آخر"
+                      onClicked: customerCashEntry.begin("", "", "") }
                 Btn { objectName: "customerCashClose"; text: "إغلاق"; enabled: !!page.vm && !page.vm.customerCashBusy; onClicked: customerCashDialog.close() }
-            }
-
-            // ---- the entry form (a customer, an amount in whole pounds, the account the money goes through)
-            Rectangle {
-                visible: customerCashDialog.mode !== ""; Layout.fillWidth: true
-                implicitHeight: entryCol.implicitHeight + 16
-                color: theme.bgSecondary; radius: theme.radiusSmall; border.color: customerCashDialog.mode === "IN" ? theme.priceBuy : theme.amber
-                ColumnLayout {
-                    id: entryCol
-                    anchors.fill: parent; anchors.margins: 8; spacing: 8
-                    Txt { Layout.fillWidth: true; font.bold: true; color: customerCashDialog.mode === "IN" ? theme.priceBuy : theme.amber
-                          text: customerCashDialog.mode === "IN"
-                                ? "نقدية داخلة: العميل يسدّد أو يدفع عربونًا — تزيد الحساب المختار ويقل ما عليه"
-                                : "نقدية خارجة: العميل يأخذ فلوسًا — تنقص الحساب المختار ويزيد ما عليه" }
-                    RowLayout {
-                        Layout.fillWidth: true; layoutDirection: Qt.RightToLeft; spacing: 8
-                        Txt { text: "العميل"; Layout.preferredWidth: 70 }
-                        CustomerPicker { id: ccCustomer; objectName: "customerCashCustomer"; Layout.fillWidth: true; clearable: true }
-                    }
-                    RowLayout {
-                        Layout.fillWidth: true; layoutDirection: Qt.RightToLeft; spacing: 8
-                        Txt { text: "المبلغ"; Layout.preferredWidth: 70 }
-                        Field { id: ccAmount; objectName: "customerCashAmount"; Layout.preferredWidth: 200; implicitHeight: 38; font.bold: true
-                                placeholderText: "0"; inputMethodHints: Qt.ImhDigitsOnly
-                                validator: RegularExpressionValidator { regularExpression: /^[0-9]{0,12}$/ } }      // whole pounds only
-                        Txt { text: customerCashDialog.mode === "IN" ? "يدخل في" : "يخرج من"; Layout.preferredWidth: 70 }
-                        Combo { id: ccAccount; objectName: "customerCashAccount"; Layout.preferredWidth: 240; implicitHeight: 38
-                                model: [{ "key": page.vm && page.vm.accountKey ? page.vm.accountKey : "", "name": page.vm && page.vm.accountName ? page.vm.accountName : "الخزنة" }].concat(page.vm ? page.vm.bankAccounts : [])
-                                textRole: "name"; valueRole: "key"; currentIndex: 0 }
-                        Txt { text: "ملاحظة"; Layout.preferredWidth: 60 }
-                        Field { id: ccNote; objectName: "customerCashNote"; Layout.fillWidth: true; placeholderText: "اختياري" }
-                    }
-                    Txt { Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.red; text: page.vm ? page.vm.errorMessage : ""; visible: text.length > 0 }
-                    RowLayout {
-                        Layout.fillWidth: true; layoutDirection: Qt.RightToLeft
-                        Btn { objectName: "customerCashSave"; primary: true
-                              text: page.vm && page.vm.customerCashBusy ? "جارٍ التسجيل…" : "تسجيل"
-                              enabled: !!page.vm && !page.vm.customerCashBusy && ccCustomer.hasSelection && Number(ccAmount.text) > 0
-                              onClicked: page.vm.saveCustomerCash(customerCashDialog.mode, ccCustomer.selectedCustomerId,
-                                                                  String(ccAccount.currentValue || ""), ccAmount.text, ccNote.text) }
-                        Btn { text: "إلغاء"; enabled: !!page.vm && !page.vm.customerCashBusy; onClicked: customerCashDialog.mode = "" }
-                        Item { Layout.fillWidth: true }
-                    }
-                }
             }
 
             // ---- two tables side by side: عليهم فلوس (right) | لهم فلوس (left)
@@ -543,8 +491,11 @@ Rectangle {
                                               text: Number(custRow.modelData.amount).toLocaleString(Qt.locale("en_US"), "f", 0) + " ج"
                                               font.bold: true; color: sideCard.modelData.tone; Layout.preferredWidth: 110 }
                                     }
-                                    MouseArea { anchors.fill: parent
-                                                onClicked: customerCashDialog.startEntry(sideCard.modelData.side === "owes" ? "IN" : "OUT", custRow.modelData.customer_id) }
+                                    MouseArea { anchors.fill: parent; objectName: sideCard.modelData.objectName + "Row_" + custRow.index
+                                                onClicked: customerCashEntry.begin(custRow.modelData.customer_id, custRow.modelData.name,
+                                                    sideCard.modelData.side === "owes" ? "عليه " + Number(custRow.modelData.amount).toLocaleString(Qt.locale("en_US"), "f", 0) + " ج"
+                                                    : sideCard.modelData.side === "owed" ? "له " + Number(custRow.modelData.amount).toLocaleString(Qt.locale("en_US"), "f", 0) + " ج"
+                                                    : "رصيده صفر") }
                                 }
                             }
                         }
@@ -555,7 +506,109 @@ Rectangle {
         // a successful save returns to the refreshed lists
         Connections {
             target: page.vm
-            function onFinalized() { if (customerCashDialog.opened) { customerCashDialog.mode = ""; page.vm.loadCustomerCash(searchBox.text) } }
+            function onFinalized() { if (customerCashDialog.opened) page.vm.loadCustomerCash(searchBox.text) }
+        }
+    }
+
+    // ------------------------------------------------------------------ one customer movement: its own small dialog.
+    // Opened by choosing a customer row (the name is fixed and shown) or «عميل آخر» (a picker). The employee states the
+    // direction himself; nothing is preselected, so a wrong default can never be saved by habit.
+    Dialog {
+        id: customerCashEntry; objectName: "customerCashEntryDialog"
+        property string direction: ""                 // "" until the employee picks IN / OUT
+        property string customerId: ""
+        property string customerName: ""
+        property string balanceText: ""
+        readonly property bool pickMode: customerId === ""
+        readonly property string effectiveId: pickMode ? ccCustomer.selectedCustomerId : customerId
+        readonly property string effectiveName: pickMode ? (ccCustomer.hasSelection && ccCustomer.selectedCustomer ? (ccCustomer.selectedCustomer.name || "") : "") : customerName
+        readonly property bool amountOk: Number(ccAmount.text) > 0
+        readonly property bool ready: direction !== "" && effectiveId !== "" && amountOk
+        readonly property string confirmation: !ready ? "" : (direction === "IN"
+            ? "سيتم تسجيل نقدية داخلة " + Number(ccAmount.text).toLocaleString(Qt.locale("en_US"), "f", 0) + " ج من " + effectiveName + " إلى " + ccAccount.currentText + "."
+            : "سيتم تسجيل نقدية خارجة " + Number(ccAmount.text).toLocaleString(Qt.locale("en_US"), "f", 0) + " ج إلى " + effectiveName + " من " + ccAccount.currentText + ".")
+        function begin(id, name, balance) {
+            direction = ""; customerId = id; customerName = name; balanceText = balance
+            ccAmount.text = ""; ccNote.text = ""; ccAccount.currentIndex = 0
+            page.vm.prepareCustomerCash()
+            if (pickMode) ccCustomer.clear()
+            open()
+            ccAmount.forceActiveFocus()
+        }
+        anchors.centerIn: parent; width: Math.min(page.width - 24, 520)
+        modal: true; font.family: "Cairo"
+        closePolicy: page.vm && page.vm.customerCashBusy ? Popup.NoAutoClose : Popup.CloseOnEscape
+        background: Rectangle { color: theme.bgPrimary; radius: theme.radiusCard; border.color: theme.cardBorder }
+        contentItem: ColumnLayout {
+            spacing: 8
+            Txt { text: "تسجيل حركة نقدية لعميل"; font.bold: true; font.pixelSize: theme.fontSection; color: theme.gold; Layout.fillWidth: true }
+            // the customer: a fixed, prominent name (or a picker for «عميل آخر»)
+            Rectangle {
+                visible: !customerCashEntry.pickMode; Layout.fillWidth: true; implicitHeight: nameCol.implicitHeight + 16
+                color: theme.bgSecondary; radius: theme.radiusSmall; border.color: theme.border
+                ColumnLayout {
+                    id: nameCol; anchors.fill: parent; anchors.margins: 8; spacing: 2
+                    Txt { text: "العميل"; color: theme.textMuted; font.pixelSize: theme.fontCaption; Layout.fillWidth: true }
+                    Txt { objectName: "customerCashEntryName"; text: customerCashEntry.customerName; font.bold: true
+                          font.pixelSize: theme.fontSection; Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone }
+                    Txt { objectName: "customerCashEntryBalance"; text: customerCashEntry.balanceText; color: theme.textSecondary; Layout.fillWidth: true }
+                }
+            }
+            RowLayout {
+                visible: customerCashEntry.pickMode; Layout.fillWidth: true; layoutDirection: Qt.RightToLeft; spacing: 8
+                Txt { text: "العميل"; Layout.preferredWidth: 70 }
+                CustomerPicker { id: ccCustomer; objectName: "customerCashCustomer"; Layout.fillWidth: true; clearable: true }
+            }
+            RowLayout {
+                Layout.fillWidth: true; layoutDirection: Qt.RightToLeft; spacing: 8
+                Txt { text: "الاتجاه"; Layout.preferredWidth: 70 }
+                Btn { objectName: "customerCashDirIn"; text: "نقدية داخلة (العميل يدفع)"; Layout.fillWidth: true; implicitHeight: 40
+                      chosen: customerCashEntry.direction === "IN"; onClicked: customerCashEntry.direction = "IN" }
+                Btn { objectName: "customerCashDirOut"; text: "نقدية خارجة (العميل ياخد)"; Layout.fillWidth: true; implicitHeight: 40
+                      chosen: customerCashEntry.direction === "OUT"; onClicked: customerCashEntry.direction = "OUT" }
+            }
+            Txt { objectName: "customerCashDirHint"; Layout.fillWidth: true; wrapMode: Text.Wrap; font.bold: true
+                  color: customerCashEntry.direction === "IN" ? theme.priceBuy : customerCashEntry.direction === "OUT" ? theme.amber : theme.textMuted
+                  text: customerCashEntry.direction === "IN" ? "نقدية داخلة: العميل يسدّد أو يدفع عربونًا — تزيد الحساب المختار ويقل ما عليه"
+                        : customerCashEntry.direction === "OUT" ? "نقدية خارجة: العميل يأخذ فلوسًا — تنقص الحساب المختار ويزيد ما عليه"
+                        : "اختر الاتجاه: داخلة أو خارجة" }
+            RowLayout {
+                Layout.fillWidth: true; layoutDirection: Qt.RightToLeft; spacing: 8
+                Txt { text: "المبلغ"; Layout.preferredWidth: 70 }
+                Field { id: ccAmount; objectName: "customerCashAmount"; Layout.fillWidth: true; implicitHeight: 38; font.bold: true
+                        placeholderText: "0"; inputMethodHints: Qt.ImhDigitsOnly
+                        validator: RegularExpressionValidator { regularExpression: /^[0-9]{0,12}$/ } }      // whole pounds only
+            }
+            RowLayout {
+                Layout.fillWidth: true; layoutDirection: Qt.RightToLeft; spacing: 8
+                Txt { text: customerCashEntry.direction === "OUT" ? "يخرج من" : "يدخل في"; Layout.preferredWidth: 70 }
+                Combo { id: ccAccount; objectName: "customerCashAccount"; Layout.fillWidth: true; implicitHeight: 38
+                        model: [{ "key": page.vm && page.vm.accountKey ? page.vm.accountKey : "", "name": page.vm && page.vm.accountName ? page.vm.accountName : "الخزنة" }].concat(page.vm ? page.vm.bankAccounts : [])
+                        textRole: "name"; valueRole: "key"; currentIndex: 0 }
+            }
+            RowLayout {
+                Layout.fillWidth: true; layoutDirection: Qt.RightToLeft; spacing: 8
+                Txt { text: "ملاحظة"; Layout.preferredWidth: 70 }
+                Field { id: ccNote; objectName: "customerCashNote"; Layout.fillWidth: true; placeholderText: "اختياري" }
+            }
+            Txt { objectName: "customerCashConfirmText"; Layout.fillWidth: true; wrapMode: Text.Wrap; font.bold: true
+                  visible: text.length > 0; text: customerCashEntry.confirmation; color: theme.amber }
+            Txt { Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.red; text: page.vm ? page.vm.errorMessage : ""; visible: text.length > 0 }
+            RowLayout {
+                Layout.fillWidth: true; layoutDirection: Qt.RightToLeft
+                Btn { objectName: "customerCashSave"; primary: true
+                      text: page.vm && page.vm.customerCashBusy ? "جارٍ التسجيل…" : "تسجيل"
+                      enabled: !!page.vm && !page.vm.customerCashBusy && customerCashEntry.ready
+                      onClicked: page.vm.saveCustomerCash(customerCashEntry.direction, customerCashEntry.effectiveId,
+                                                          String(ccAccount.currentValue || ""), ccAmount.text, ccNote.text) }
+                Btn { objectName: "customerCashEntryCancel"; text: "إلغاء"; enabled: !!page.vm && !page.vm.customerCashBusy; onClicked: customerCashEntry.close() }
+                Item { Layout.fillWidth: true }
+            }
+        }
+        // a successful save closes this dialog and the lists behind it refresh
+        Connections {
+            target: page.vm
+            function onFinalized() { if (customerCashEntry.opened) customerCashEntry.close() }
         }
     }
 

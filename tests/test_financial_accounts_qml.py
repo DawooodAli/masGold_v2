@@ -266,13 +266,55 @@ class CashScreenTests(harness.InvoicePageTests):
                             and len(self.fin.customerOwed) == 1 and not self.fin.customerCashBusy, "search applied")
             self.fin.loadCustomerCash("")                                                 # (clearing the box by hand does the same)
             self.wait_until(lambda: len(self.fin.customerOwes) == 1, "search cleared")
-            # the entry form: nothing can be saved without a customer
-            self.assert_inside_window(self.visible_item("customerCashIn"))
-            self.click("customerCashIn")
+            # «عميل آخر»: a separate dialog with a picker; nothing can be saved without a customer and a direction
+            self.assert_inside_window(self.visible_item("customerCashOther"))
+            self.click("customerCashOther")
+            self.wait_until(lambda: self.item("customerCashEntryDialog").property("opened"), "entry dialog opens")
             self.type_into("customerCashAmount", "500")
+            self.click("customerCashDirIn")
             self.assertFalse(self.item("customerCashSave").property("enabled"))
+            self.click("customerCashEntryCancel")
+            self.wait_until(lambda: not self.item("customerCashEntryDialog").property("visible"), "entry dialog closes")
+            # choosing a name opens the entry dialog for exactly that customer; the direction is the employee's choice
+            self.click("customerCashOwesRow_0")
+            self.wait_until(lambda: self.item("customerCashEntryDialog").property("opened"), "entry dialog opens for the row")
+            self.assertEqual(self.item("customerCashEntryName").property("text"), "أحمد سالم")
+            self.assertEqual(self.item("customerCashEntryBalance").property("text"), "عليه 1,500 ج")
+            for name in ("customerCashDirIn", "customerCashDirOut", "customerCashAmount", "customerCashAccount",
+                         "customerCashNote", "customerCashSave", "customerCashEntryCancel"):
+                self.assert_inside_window(self.visible_item(name))
+            self.type_into("customerCashAmount", "500")
+            self.assertFalse(self.item("customerCashSave").property("enabled"), "no direction chosen yet")
+            self.assertEqual(self.item("customerCashDirHint").property("text"), "اختر الاتجاه: داخلة أو خارجة")
+            self.click("customerCashDirOut")
+            self.assertTrue(self.item("customerCashSave").property("enabled"))
+            self.assertIn("نقدية خارجة 500 ج إلى أحمد سالم", self.item("customerCashConfirmText").property("text"))
+            self.click("customerCashDirIn")
+            self.assertIn("نقدية داخلة 500 ج من أحمد سالم", self.item("customerCashConfirmText").property("text"))
+            target = os.getenv("MASGOLD_UI_REVIEW_DIR")
+            if target:
+                self.root.grabWindow().save(os.path.join(target, f"customer_cash_entry_{width}x{height}.png"))
+            self.click("customerCashEntryCancel")
+            self.wait_until(lambda: not self.item("customerCashEntryDialog").property("visible"), "entry dialog closes")
             self.item("customerCashDialog").close()
             self.wait_until(lambda: not self.item("customerCashDialog").property("visible"), "dialog closes")
+        self.assertEqual(self.warnings, [])
+
+    def test_customer_cash_entry_dialog_saves_the_chosen_customer_and_direction_then_closes(self):
+        self.open_page()
+        self.click("cashCustomerCash")
+        self.wait_until(lambda: len(self.fin.customerOwes) == 1, "lists loaded")
+        self.click("customerCashOwedRow_0")                                           # منى علي: the shop owes her
+        self.wait_until(lambda: self.item("customerCashEntryDialog").property("opened"), "entry dialog opens")
+        self.assertEqual(self.item("customerCashEntryName").property("text"), "منى علي")
+        self.assertEqual(self.item("customerCashEntryBalance").property("text"), "له 700 ج")
+        self.type_into("customerCashAmount", "300")
+        self.click("customerCashDirOut")
+        self.click("customerCashSave")
+        self.wait_until(lambda: self.count("customer_cash") == 1, "posted")
+        self.assertEqual(self.last("customer_cash")[1:5], ("OUT", "8", "CASH:1", "300"))
+        self.wait_until(lambda: not self.item("customerCashEntryDialog").property("visible"), "entry dialog closes after saving")
+        self.assertTrue(self.item("customerCashDialog").property("visible"))          # back on the refreshed lists
         self.assertEqual(self.warnings, [])
 
     def test_customer_cash_save_posts_once_per_attempt_through_the_service(self):
